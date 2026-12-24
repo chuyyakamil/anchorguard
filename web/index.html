@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="AnchorGuard — Deterministic Rust syn-AST static security analyzer, SARIF 2.1.0 exporter, MCP server, and Open Agentic Web workbench for Solana and Anchor 0.30+ programs.">
+    <title>AnchorGuard — Solana &amp; Anchor 0.30+ Static Security Workbench</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="agent-manifest" href="./agent-manifest.json">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="js/workbench.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./">
+        <img src="favicon.svg" alt="" width="24" height="24">
+        <span>AnchorGuard</span>
+        <span class="brand-tag">v0.1.0 · syn-AST</span>
+      </a>
+      <nav class="topnav" aria-label="Primary navigation">
+        <a href="#workbench">Workbench</a>
+        <a href="#rules">Rules (AG001–AG010)</a>
+        <a href="#assistant">Agentic Assistant</a>
+        <a href="./agent-manifest.json">agent-manifest.json</a>
+        <a href="./.well-known/agent-card.json">agent-card.json</a>
+        <a href="./mcp">MCP</a>
+      </nav>
+    </header>
+
+    <main class="shell">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <h1 id="hero-title">Deterministic Rust AST Security Scanner for Anchor 0.30+ &amp; Token-2022</h1>
+          <p>
+            Zero-regex <code>syn</code> AST static analysis catching missing signers, post-CPI stale reads,
+            unvalidated <code>remaining_accounts</code>, arbitrary CPI targets, account revival, and Token-2022
+            transfer-fee hazards — runnable via CLI, GitHub SARIF CI, MCP, or the Open Agentic Web browser runtime below.
+          </p>
+        </div>
+        <div class="meta-pills">
+          <span class="meta-pill"><strong>10</strong> Detectors (AG001–AG010)</span>
+          <span class="meta-pill"><strong>SARIF</strong> 2.1.0</span>
+          <span class="meta-pill"><strong>MCP</strong> JSON-RPC 2.0</span>
+          <span class="meta-pill"><strong>OAW</strong> MVP 0.3</span>
+        </div>
+      </section>
+
+      <section id="workbench" class="workbench" aria-label="Interactive Rust AST Security Workbench">
+        <div class="card">
+          <div class="card-header">
+            <div id="sample-tabs" class="sample-tabs" role="tablist" aria-label="Built-in vulnerable Anchor samples"></div>
+            <span id="active-file" class="file-chip">programs/vault/src/lib.rs</span>
+          </div>
+          <div class="editor-wrap">
+            <pre id="line-gutter" class="line-gutter" aria-hidden="true">1</pre>
+            <textarea
+              id="source-editor"
+              spellcheck="false"
+              autocomplete="off"
+              aria-label="Solana Anchor Rust source code"
+              placeholder="Paste Solana / Anchor Rust source code here..."
+            ></textarea>
+          </div>
+          <div class="toolbar">
+            <div class="btn-row">
+              <button id="btn-scan" class="btn btn-primary" type="button">Scan AST</button>
+              <button id="btn-diff" class="btn" type="button">Patch Diff</button>
+              <button id="btn-apply-patch" class="btn btn-danger-outline" type="button">Apply Safe Patch</button>
+              <button id="btn-sarif" class="btn" type="button">Export SARIF</button>
+            </div>
+            <span id="scan-latency" class="scan-meta">Ready</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="view-tabs" role="tablist" aria-label="Analysis output views">
+              <button id="tab-findings" class="tab-btn" type="button" role="tab" aria-selected="true">Findings</button>
+              <button id="tab-diff" class="tab-btn" type="button" role="tab" aria-selected="false">Defensive Patch Diff</button>
+              <button id="tab-sarif" class="tab-btn" type="button" role="tab" aria-selected="false">SARIF 2.1.0</button>
+            </div>
+            <span id="finding-badge" class="sev-pill sev-clean">0 findings</span>
+          </div>
+
+          <div id="summary-strip" class="summary-strip" aria-live="polite"></div>
+
+          <div class="panel-body">
+            <div id="view-findings" class="finding-list"></div>
+            <div id="view-diff" class="hidden"></div>
+            <div id="view-sarif" class="hidden">
+              <pre id="sarif-output" class="sarif-pre"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="assistant" class="assistant-section" aria-labelledby="assistant-heading">
+        <div class="section-head">
+          <h2 id="assistant-heading">Open Agentic Web Security Assistant</h2>
+          <p>Runs <code>anchorguard.network.json</code> directly in your browser using your chosen BYOK LLM provider.</p>
+        </div>
+        <p class="assistant-note">
+          Your messages and tool outputs go only to the LLM provider you configure below. All AST scans execute deterministically via
+          <code>website_*</code> site actions; applying a patch to the editor always asks for explicit confirmation first.
+        </p>
+        <p id="assistant-status" role="status">
+          Connecting the Open Agentic Web browser runtime… You can use the deterministic AST workbench above immediately without any API key.
+        </p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-tools">
+            <div data-ns-slot="agents"></div>
+            <details class="assistant-settings">
+              <summary>⚙ AI model settings</summary>
+              <div data-ns-slot="settings"></div>
+            </details>
+          </div>
+          <div data-ns-slot="chat"></div>
+        </div>
+      </section>
+
+      <section id="rules" aria-labelledby="rules-heading">
+        <div class="section-head">
+          <h2 id="rules-heading">Detector Catalog (AG001–AG010)</h2>
+          <p>Deterministic <code>syn</code> AST rules mapped to CWE &amp; Anchor 0.30+ failure classes.</p>
+        </div>
+        <div id="rules-grid" class="rules-grid"></div>
+      </section>
+    </main>
+
+    <footer>
+      <span>AnchorGuard · Open Source (MIT / Apache-2.0) · Solana &amp; Anchor 0.30+ Static Security Analyzer</span>
+      <span>
+        Discovery: <a href="./agent-manifest.json">/agent-manifest.json</a> ·
+        <a href="./anchorguard.network.json">/anchorguard.network.json</a> ·
+        <a href="./.well-known/agent-card.json">/.well-known/agent-card.json</a> ·
+        <a href="./.well-known/nsdeploy.json">/.well-known/nsdeploy.json</a>
+      </span>
+    </footer>
+  </body>
+</html>

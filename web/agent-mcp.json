@@ -1,0 +1,13 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "anchorguard",
+  "front_man": "anchorguard_triage",
+  "available": true,
+  "transport": "streamable-http",
+  "endpoint": "/mcp",
+  "tools": [
+    "scan_source",
+    "list_rules",
+    "explain_rule"
+  ]
+}

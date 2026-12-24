@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/anchorguard-core",
+    "crates/anchorguard-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Deterministic Rust syn-AST static security analyzer, MCP server, and Open Agentic Web workbench for Solana & Anchor 0.30+ programs"
+repository = "https://github.com/chuyyakamil/anchorguard"
+homepage = "https://anchorguard.kamilsolutions.live"
+keywords = ["solana", "anchor", "security", "static-analysis", "sarif"]
+categories = ["development-tools", "command-line-utilities"]

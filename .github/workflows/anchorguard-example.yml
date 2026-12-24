@@ -1,0 +1,46 @@
+name: AnchorGuard Security Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  anchorguard:
+    name: AnchorGuard AST Static Analysis (SARIF)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build AnchorGuard CLI
+        run: cargo build --release --package anchorguard-cli
+
+      - name: Scan Anchor programs and emit SARIF 2.1.0
+        id: scan
+        continue-on-error: true
+        run: |
+          ./target/release/anchorguard scan ./programs \
+            --format sarif \
+            --fail-on high > anchorguard.sarif
+
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: anchorguard.sarif
+          category: anchorguard-solana
+
+      - name: Enforce high-severity security gate
+        if: steps.scan.outcome == 'failure'
+        run: |
+          echo "AnchorGuard detected high/critical Solana/Anchor vulnerabilities."
+          ./target/release/anchorguard scan ./programs --format text --fail-on high

@@ -1,0 +1,87 @@
+{
+  "brand": "AnchorGuard Security Workbench",
+  "homepage": "https://anchorguard.kamilsolutions.live",
+  "repository": "https://github.com/chuyyakamil/anchorguard",
+  "networks": [
+    {
+      "name": "anchorguard",
+      "front_man": "anchorguard_triage",
+      "hocon": "./anchorguard.network.json",
+      "description": "Deterministic Rust syn-AST security analyzer for Solana and Anchor 0.30+ programs (rules AG001-AG010) with SARIF 2.1.0 diagnostics and defensive patch guidance.",
+      "tags": [
+        "agentified-website",
+        "solana",
+        "anchor",
+        "security",
+        "rust",
+        "static-analysis"
+      ],
+      "sample_queries": [
+        "Scan the Vault CPI sample and summarize all critical and high findings with exact line numbers.",
+        "Load the Token-2022 Transfer Fee sample, scan it, and explain why crediting nominal amount causes insolvency.",
+        "List all 10 AnchorGuard security rules and explain AG004 (missing .reload() after CPI).",
+        "Load the Remaining Accounts sample, audit it, and propose a minimal Anchor 0.30+ patch."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Self-contained Solana/Anchor static security workbench; contacts no external partner sites."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "anchorguard",
+    "front_man": "anchorguard_triage",
+    "available": true,
+    "endpoint": "/mcp"
+  },
+  "theme": {
+    "primary": "#10b981"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "anchorguard",
+        "front_man": "anchorguard_triage",
+        "aliases": [
+          "anchorguard",
+          "anchorguard_triage"
+        ],
+        "url": "anchorguard"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": true
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_workbench_state",
+      "list_rules",
+      "explain_rule",
+      "scan_source",
+      "load_sample",
+      "apply_security_patch"
+    ]
+  }
+}
