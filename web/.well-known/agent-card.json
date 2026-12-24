@@ -2,7 +2,7 @@
   "name": "AnchorGuard",
   "description": "Deterministic Rust syn-AST static security analyzer for Solana and Anchor 0.30+ programs (rules AG001-AG012), with SARIF 2.1.0 diagnostics, MCP JSON-RPC tools, and an Open Agentic Web browser runtime.",
   "url": "https://anchorguard.kamilsolutions.live/",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "protocolVersion": "0.3.0",
   "provider": {
     "organization": "Kamil Solutions",

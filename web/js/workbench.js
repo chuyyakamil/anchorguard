@@ -548,7 +548,7 @@ export class Workbench {
     return {
       ok: true,
       tool: "AnchorGuard",
-      version: "0.1.0",
+      version: "0.2.0",
       activeSampleId: this.activeSampleId,
       activeFile: this.activeFile,
       sourceLineCount: source ? source.split("\n").length : 0,

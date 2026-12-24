@@ -5,7 +5,7 @@ set -eu
 
 REPO="${ANCHORGUARD_REPO:-chuyyakamil/anchorguard}"
 VERSION="${ANCHORGUARD_VERSION:-latest}"
-INSTALL_DIR="${ANCHORGUARD_INSTALL_DIR:-}"
+INSTALL_DIR="${ANCHORGUARD_INSTALL_DIR:-${PREFIX:+${PREFIX}/bin}}"
 
 log() {
   printf '%s\n' "$*" >&2
@@ -54,7 +54,7 @@ resolve_version() {
   api_url="https://api.github.com/repos/${REPO}/releases/latest"
   tag="$(curl -fsSL "$api_url" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
   if [ -z "$tag" ]; then
-    fail "could not determine latest release tag from ${api_url}; set ANCHORGUARD_VERSION=v0.1.0 explicitly"
+    fail "could not determine latest release tag from ${api_url}; set ANCHORGUARD_VERSION=v0.2.0 explicitly"
   fi
   printf '%s' "$tag"
 }
@@ -92,7 +92,9 @@ main() {
 
   log "Downloading AnchorGuard ${tag} (${target})..."
   curl -fsSL "${base_url}/${archive}" -o "${tmpdir}/${archive}"
-  curl -fsSL "${base_url}/SHA256SUMS" -o "${tmpdir}/SHA256SUMS"
+  if ! curl -fsSL "${base_url}/SHA256SUMS.txt" -o "${tmpdir}/SHA256SUMS" 2>/dev/null; then
+    curl -fsSL "${base_url}/SHA256SUMS" -o "${tmpdir}/SHA256SUMS"
+  fi
 
   expected="$(awk -v f="$archive" '$2 == f || $2 == "*" f {print $1}' "${tmpdir}/SHA256SUMS" | head -n 1)"
   if [ -z "$expected" ]; then

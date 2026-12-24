@@ -24,7 +24,7 @@ anchorguard/
 │       ├── src/mcp.rs            # Stdio & HTTP JSON-RPC 2.0 MCP server
 │       ├── src/server.rs         # Axum Open Agentic Web + REST API + /install.sh + CORS server
 │       └── tests/cli_mcp_http_test.rs  # CLI, stdio MCP, HTTP/CORS, Agentic Web tests
-├── action.yml                    # Reusable GitHub Action (`uses: chuyyakamil/anchorguard@v1`)
+├── action.yml                    # Reusable GitHub Action (`uses: chuyyakamil/anchorguard@v0.2.0`)
 ├── install.sh                    # Verified POSIX SHA-256 one-line installer (`GET /install.sh`)
 ├── web/                          # Open Agentic Website (dark interactive security workbench)
 │   ├── agent-manifest.json       # Open Agentic Web site manifest
@@ -34,7 +34,7 @@ anchorguard/
 │   ├── bridge/                   # Cross-origin iframe action bridge
 │   └── runtime/                  # Unmodified Open Agentic Web reference browser runtime (Apache-2.0)
 └── .github/workflows/
-    ├── anchorguard-example.yml   # Example consumer workflow using `chuyyakamil/anchorguard@v1`
+    ├── anchorguard-example.yml   # Example consumer workflow using `chuyyakamil/anchorguard@v0.2.0`
     └── release.yml               # Static Linux musl + macOS builds + SHA256SUMS GitHub Releases
 ```
 
@@ -136,7 +136,7 @@ Drop AnchorGuard straight into any Solana / Anchor repository using the reusable
 
 ```yaml
 - name: Run AnchorGuard AST Security Scan
-  uses: chuyyakamil/anchorguard@v1
+  uses: chuyyakamil/anchorguard@v0.2.0
   with:
     path: ./programs
     fail-on: high

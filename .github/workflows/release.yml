@@ -9,7 +9,7 @@ on:
       tag:
         description: "Optional tag label for dry-run workflow dispatch"
         required: false
-        default: "v0.1.0-dev"
+        default: "v0.2.0-dev"
 
 permissions:
   contents: write
@@ -115,6 +115,7 @@ jobs:
           set -euo pipefail
           cd release-files
           sha256sum *.tar.gz > SHA256SUMS
+          cp SHA256SUMS SHA256SUMS.txt
           cat SHA256SUMS
           cp ../install.sh ./install.sh
 
@@ -126,4 +127,5 @@ jobs:
           files: |
             release-files/*.tar.gz
             release-files/SHA256SUMS
+            release-files/SHA256SUMS.txt
             release-files/install.sh
