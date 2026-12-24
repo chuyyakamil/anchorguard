@@ -5,12 +5,12 @@
     "repository": "https://github.com/chuyyakamil/anchorguard",
     "publisher": "Kamil Solutions",
     "contact": "kamil228778@gmail.com",
-    "description": "Deterministic Rust syn-AST security analyzer and remediation assistant for Solana & Anchor 0.30+ programs (rules AG001-AG010).",
+    "description": "Deterministic Rust syn-AST security analyzer and remediation assistant for Solana & Anchor 0.30+ programs (rules AG001-AG012).",
     "sample_queries": [
       "Scan the Vault CPI sample and list all Critical and High vulnerabilities with exact lines.",
       "Load the Token-2022 Transfer Fee sample, scan it, and explain AG010.",
-      "List all 10 AnchorGuard rules and explain how AG004 detects stale reads after CPI.",
-      "Load the Remaining Accounts sample and prepare a hardened Anchor 0.30+ patch."
+      "List all 12 AnchorGuard rules and explain how AG011 detects unsafe realloc hygiene.",
+      "Load the Realloc & Duplicate Mutable Accounts sample and prepare a hardened Anchor 0.30+ patch."
     ]
   },
   "llm_config": {
@@ -32,7 +32,7 @@
     {
       "name": "anchorguard_triage",
       "function": {
-        "description": "Front-line Solana and Anchor 0.30+ security triage agent. Scans programs via the deterministic Rust syn-AST analyzer, lists and explains AG001-AG010 rules, loads built-in vulnerable samples, and delegates patch application to anchorguard_patch_advisor.",
+        "description": "Front-line Solana and Anchor 0.30+ security triage agent. Scans programs via the deterministic Rust syn-AST analyzer, lists and explains AG001-AG012 rules, loads built-in vulnerable samples, and delegates patch application to anchorguard_patch_advisor.",
         "parameters": {
           "type": "object",
           "properties": {
@@ -46,7 +46,7 @@
           ]
         }
       },
-      "instructions": "\nYou are the front-line security triage assistant on the {site_name} website.\nYou analyze Solana and Anchor 0.30+ Rust smart contracts using deterministic Rust syn-AST static analysis (rules AG001 through AG010).\n{grounding_rules}\n{result_rules}\nHow to work:\n- Call website_get_workbench_state to see which sample or custom file is currently loaded and its latest finding counts.\n- Call website_scan_source to run the deterministic Rust AST scanner on the current editor buffer, a built-in sample (vault-cpi, remaining-accounts, token2022-fee), or pasted Rust code.\n- Call website_list_rules or website_explain_rule when asked about detectors AG001-AG010, CWE mappings, or safe Anchor idioms.\n- Call website_load_sample when the user wants to inspect one of the three built-in vulnerable Anchor samples.\n- When the user asks to apply a defensive patch into the workbench editor, delegate to anchorguard_patch_advisor with the target file, rule IDs, and patch context.\n{cruse_rules}\n",
+      "instructions": "\nYou are the front-line security triage assistant on the {site_name} website.\nYou analyze Solana and Anchor 0.30+ Rust smart contracts using deterministic Rust syn-AST static analysis (rules AG001 through AG012).\n{grounding_rules}\n{result_rules}\nHow to work:\n- Call website_get_workbench_state to see which sample or custom file is currently loaded and its latest finding counts.\n- Call website_scan_source to run the deterministic Rust AST scanner on the current editor buffer, a built-in sample (vault-cpi, remaining-accounts, token2022-fee, realloc-alias), or pasted Rust code.\n- Call website_list_rules or website_explain_rule when asked about detectors AG001-AG012, CWE mappings, or safe Anchor idioms.\n- Call website_load_sample when the user wants to inspect one of the four built-in vulnerable Anchor samples.\n- When the user asks to apply a defensive patch into the workbench editor, delegate to anchorguard_patch_advisor with the target file, rule IDs, and patch context.\n{cruse_rules}\n",
       "tools": [
         "website_get_workbench_state",
         "website_list_rules",

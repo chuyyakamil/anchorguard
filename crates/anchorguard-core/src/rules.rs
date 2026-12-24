@@ -131,6 +131,32 @@ pub const RULES: &[RuleMeta] = &[
         vulnerable_example: "token_interface::transfer_checked(cpi_ctx, amount, ctx.accounts.mint.decimals)?;\nvault.total_deposited = vault.total_deposited.checked_add(amount).ok_or(ErrorCode::MathOverflow)?;",
         safe_example: "let before = ctx.accounts.vault_token.amount;\ntoken_interface::transfer_checked(cpi_ctx, amount, ctx.accounts.mint.decimals)?;\nctx.accounts.vault_token.reload()?;\nlet received = ctx.accounts.vault_token.amount.checked_sub(before).ok_or(ErrorCode::MathOverflow)?;\nvault.total_deposited = vault.total_deposited.checked_add(received).ok_or(ErrorCode::MathOverflow)?;",
     },
+    RuleMeta {
+        id: "AG011",
+        slug: "unsafe-account-realloc",
+        title: "Unsafe Account realloc without zero-init, signer payer, or size bound",
+        severity: Severity::High,
+        cwe: "CWE-789",
+        anchor_class: "Account Reallocation & Memory Hygiene",
+        summary: "Account uses realloc without realloc::zero = true, without a mutable signer realloc::payer, with unbounded caller-supplied length, or via raw AccountInfo::realloc(_, false).",
+        description: "In Anchor 0.30+ and Solana programs, reallocating an account with `realloc::zero = false` (or `AccountInfo::realloc(len, false)`) leaves stale memory bytes intact across shrink/grow cycles, risking data corruption or resurrection of deleted records. Omitting a mutable signer `realloc::payer` breaks rent-exemption top-ups, and passing an unbounded instruction parameter into `realloc = ...` risks exceeding Solana's 10 KiB `MAX_PERMITTED_DATA_INCREASE` limit or draining the payer's SOL.",
+        remediation: "Always specify `realloc::zero = true`, bind `realloc::payer = <mut_signer>`, and enforce an explicit upper bound on any caller-supplied size argument (e.g., `require!(new_len <= MAX_LEN, ErrorCode::SizeTooLarge)`).",
+        vulnerable_example: "#[account(mut, realloc = 8 + 32 + new_len, realloc::zero = false)]\npub note: Account<'info, NoteAccount>,",
+        safe_example: "#[account(mut, has_one = authority, realloc = 8 + 32 + new_len, realloc::payer = authority, realloc::zero = true)]\npub note: Account<'info, NoteAccount>,",
+    },
+    RuleMeta {
+        id: "AG012",
+        slug: "duplicate-mutable-accounts",
+        title: "Duplicate mutable Anchor accounts without key inequality constraint",
+        severity: Severity::High,
+        cwe: "CWE-362",
+        anchor_class: "Account Aliasing & Exit Overwrite",
+        summary: "Two mutable typed Anchor state accounts of the same struct type lack a key() != inequality constraint or distinct PDA seeds, enabling exit-overwrite exploits.",
+        description: "Anchor deserializes every `Account<'info, T>` independently at instruction entry and re-serializes mutable accounts in struct field order during `AccountsExit`. If an instruction accepts two `#[account(mut)]` state accounts of the same type `T` (or closes an account into a same-typed mutable state account) without enforcing `a.key() != b.key()`, an attacker can pass the same pubkey for both fields so the second write silently clobbers the first debit—classic Sealevel self-transfer / infinite-balance aliasing.",
+        remediation: "Add an explicit inequality constraint such as `#[account(mut, constraint = from.key() != to.key() @ ErrorCode::DuplicateAccount)]`, bind each account to distinct PDA seeds, or assert `require_keys_neq!(ctx.accounts.from.key(), ctx.accounts.to.key())`.",
+        vulnerable_example: "pub struct TransferLedger<'info> {\n    #[account(mut)]\n    pub from_ledger: Account<'info, UserLedger>,\n    #[account(mut)]\n    pub to_ledger: Account<'info, UserLedger>,\n    pub authority: Signer<'info>,\n}",
+        safe_example: "pub struct TransferLedger<'info> {\n    #[account(mut, has_one = authority, constraint = from_ledger.key() != to_ledger.key() @ ErrorCode::DuplicateAccount)]\n    pub from_ledger: Account<'info, UserLedger>,\n    #[account(mut)]\n    pub to_ledger: Account<'info, UserLedger>,\n    pub authority: Signer<'info>,\n}",
+    },
 ];
 
 pub fn all_rules() -> &'static [RuleMeta] {

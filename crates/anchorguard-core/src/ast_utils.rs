@@ -53,6 +53,7 @@ pub struct AccountConstraints {
     pub is_init_if_needed: bool,
     pub is_signer: bool,
     pub has_seeds: bool,
+    pub seeds_expr: Option<String>,
     pub has_bump: bool,
     pub bump_expr: Option<String>,
     pub has_one: Vec<String>,
@@ -63,6 +64,10 @@ pub struct AccountConstraints {
     pub address: Option<String>,
     pub executable: bool,
     pub has_token_binding: bool,
+    pub realloc_expr: Option<String>,
+    pub realloc_idents: HashSet<String>,
+    pub realloc_payer: Option<String>,
+    pub realloc_zero: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -273,6 +278,9 @@ fn parse_single_account_constraint(tokens: &[TokenTree], out: &mut AccountConstr
         "executable" => out.executable = true,
         "seeds" => {
             out.has_seeds = true;
+            if !val_str.is_empty() {
+                out.seeds_expr = Some(val_str);
+            }
             collect_idents_from_tokens(val_stream, &mut |id| {
                 out.constraint_idents.insert(id.to_string());
             });
@@ -312,6 +320,25 @@ fn parse_single_account_constraint(tokens: &[TokenTree], out: &mut AccountConstr
         "address" => {
             if !val_str.is_empty() {
                 out.address = Some(val_str);
+            }
+        }
+        "realloc" => {
+            if !val_str.is_empty() {
+                out.realloc_expr = Some(val_str);
+                collect_idents_from_tokens(val_stream, &mut |id| {
+                    out.realloc_idents.insert(id.to_string());
+                    out.constraint_idents.insert(id.to_string());
+                });
+            }
+        }
+        "realloc::payer" => {
+            if !val_str.is_empty() {
+                out.realloc_payer = Some(val_str);
+            }
+        }
+        "realloc::zero" => {
+            if !val_str.is_empty() {
+                out.realloc_zero = Some(val_str);
             }
         }
         other => {

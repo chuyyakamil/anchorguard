@@ -1,0 +1,135 @@
+name: "AnchorGuard Solana & Anchor AST Security Scanner"
+description: "Deterministic Rust syn-AST security scan for Solana & Anchor 0.30+ programs (rules AG001-AG012) with SARIF 2.1.0 upload to GitHub Code Scanning."
+author: "Kamil Solutions"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  path:
+    description: "File or directory path containing Solana / Anchor Rust programs to scan"
+    required: false
+    default: "."
+  fail-on:
+    description: "Minimum finding severity that fails the CI step (none, low, medium, high, critical)"
+    required: false
+    default: "high"
+  sarif-file:
+    description: "Output path for generated SARIF 2.1.0 report"
+    required: false
+    default: "anchorguard.sarif.json"
+  upload-sarif:
+    description: "Upload SARIF 2.1.0 report to GitHub Code Scanning (requires security-events: write)"
+    required: false
+    default: "true"
+  version:
+    description: "AnchorGuard release tag to install (e.g. v0.1.0, latest, or source to build locally)"
+    required: false
+    default: "latest"
+  repository:
+    description: "GitHub repository slug hosting AnchorGuard release archives"
+    required: false
+    default: "chuyyakamil/anchorguard"
+
+outputs:
+  sarif-file:
+    description: "Path to the generated SARIF 2.1.0 report"
+    value: ${{ steps.scan.outputs.sarif-file }}
+  findings-total:
+    description: "Total findings detected across AG001-AG012"
+    value: ${{ steps.scan.outputs.findings-total }}
+  critical-count:
+    description: "Number of critical findings"
+    value: ${{ steps.scan.outputs.critical-count }}
+  high-count:
+    description: "Number of high findings"
+    value: ${{ steps.scan.outputs.high-count }}
+  rules-evaluated:
+    description: "Number of deterministic AST rules evaluated"
+    value: ${{ steps.scan.outputs.rules-evaluated }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install or resolve AnchorGuard binary
+      id: install
+      shell: bash
+      env:
+        ANCHORGUARD_VERSION: ${{ inputs.version }}
+        ANCHORGUARD_REPO: ${{ inputs.repository }}
+        ANCHORGUARD_INSTALL_DIR: ${{ runner.temp }}/anchorguard-bin
+      run: |
+        set -euo pipefail
+        mkdir -p "$ANCHORGUARD_INSTALL_DIR"
+        if command -v anchorguard >/dev/null 2>&1; then
+          BIN="$(command -v anchorguard)"
+        elif [ "$ANCHORGUARD_VERSION" = "source" ]; then
+          cargo build --release --manifest-path "${GITHUB_ACTION_PATH}/Cargo.toml" --bin anchorguard
+          cp "${GITHUB_ACTION_PATH}/target/release/anchorguard" "${ANCHORGUARD_INSTALL_DIR}/anchorguard"
+          BIN="${ANCHORGUARD_INSTALL_DIR}/anchorguard"
+        else
+          if sh "${GITHUB_ACTION_PATH}/install.sh"; then
+            BIN="${ANCHORGUARD_INSTALL_DIR}/anchorguard"
+          else
+            echo "::notice::Prebuilt release archive unavailable; building AnchorGuard from action source"
+            cargo build --release --manifest-path "${GITHUB_ACTION_PATH}/Cargo.toml" --bin anchorguard
+            cp "${GITHUB_ACTION_PATH}/target/release/anchorguard" "${ANCHORGUARD_INSTALL_DIR}/anchorguard"
+            BIN="${ANCHORGUARD_INSTALL_DIR}/anchorguard"
+          fi
+        fi
+        echo "bin=${BIN}" >> "$GITHUB_OUTPUT"
+
+    - name: Run AnchorGuard AG001-AG012 AST scan
+      id: scan
+      shell: bash
+      env:
+        ANCHORGUARD_BIN: ${{ steps.install.outputs.bin }}
+        SCAN_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        set -euo pipefail
+
+        # Always emit SARIF 2.1.0 first so Code Scanning receives annotations even on failure
+        "$ANCHORGUARD_BIN" scan "$SCAN_PATH" --format sarif > "$SARIF_FILE"
+
+        # Capture structured summary for action outputs
+        REPORT_JSON="$("$ANCHORGUARD_BIN" scan "$SCAN_PATH" --format json)"
+        TOTAL="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d["summary"]["total"])' "$REPORT_JSON")"
+        CRITICAL="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d["summary"]["critical"])' "$REPORT_JSON")"
+        HIGH="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d["summary"]["high"])' "$REPORT_JSON")"
+        RULES="$(python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(d["rules_evaluated"])' "$REPORT_JSON")"
+
+        {
+          echo "sarif-file=${SARIF_FILE}"
+          echo "findings-total=${TOTAL}"
+          echo "critical-count=${CRITICAL}"
+          echo "high-count=${HIGH}"
+          echo "rules-evaluated=${RULES}"
+        } >> "$GITHUB_OUTPUT"
+
+        # Print annotated terminal diagnostics and record threshold exit status
+        set +e
+        if [ "$FAIL_ON" = "none" ]; then
+          "$ANCHORGUARD_BIN" scan "$SCAN_PATH" --format text
+          SCAN_EXIT=$?
+        else
+          "$ANCHORGUARD_BIN" scan "$SCAN_PATH" --format text --fail-on "$FAIL_ON"
+          SCAN_EXIT=$?
+        fi
+        set -e
+        echo "scan-exit=${SCAN_EXIT}" >> "$GITHUB_OUTPUT"
+
+    - name: Upload SARIF 2.1.0 to GitHub Code Scanning
+      if: ${{ inputs.upload-sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: anchorguard-solana
+
+    - name: Enforce severity threshold gate
+      if: ${{ steps.scan.outputs.scan-exit != '0' }}
+      shell: bash
+      run: |
+        echo "::error::AnchorGuard detected Solana/Anchor security findings at or above '${{ inputs.fail-on }}' (${{ steps.scan.outputs.findings-total }} total, ${{ steps.scan.outputs.critical-count }} critical, ${{ steps.scan.outputs.high-count }} high)"
+        exit "${{ steps.scan.outputs.scan-exit }}"

@@ -20,7 +20,7 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Scan a Rust file or Anchor program directory for security vulnerabilities (AG001-AG010)
+    /// Scan a Rust file or Anchor program directory for security vulnerabilities (AG001-AG012)
     Scan {
         /// File or directory path to scan
         path: PathBuf,
@@ -31,7 +31,7 @@ enum Commands {
         #[arg(long, value_enum)]
         fail_on: Option<SeverityArg>,
     },
-    /// List all security detectors (AG001-AG010) with severity and descriptions
+    /// List all security detectors (AG001-AG012) with severity and descriptions
     Rules {
         /// Output format (text or json)
         #[arg(long, value_enum, default_value_t = RulesFormat::Text)]

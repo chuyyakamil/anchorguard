@@ -100,4 +100,6 @@ pub fn run_all_detectors(ctx: &mut AnalysisContext<'_>) {
     accounts::detect_missing_has_one(ctx); // AG007
     accounts::detect_insecure_account_close(ctx); // AG009
     token2022::detect_token2022_hazards(ctx); // AG010
+    accounts::detect_unsafe_account_realloc(ctx); // AG011
+    accounts::detect_duplicate_mutable_accounts(ctx); // AG012
 }

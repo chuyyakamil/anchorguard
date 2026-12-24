@@ -1,6 +1,6 @@
 {
   "name": "AnchorGuard",
-  "description": "Deterministic Rust syn-AST static security analyzer for Solana and Anchor 0.30+ programs (rules AG001-AG010), with SARIF 2.1.0 diagnostics, MCP JSON-RPC tools, and an Open Agentic Web browser runtime.",
+  "description": "Deterministic Rust syn-AST static security analyzer for Solana and Anchor 0.30+ programs (rules AG001-AG012), with SARIF 2.1.0 diagnostics, MCP JSON-RPC tools, and an Open Agentic Web browser runtime.",
   "url": "https://anchorguard.kamilsolutions.live/",
   "version": "0.1.0",
   "protocolVersion": "0.3.0",
@@ -14,27 +14,14 @@
     "pushNotifications": false,
     "stateTransitionHistory": false
   },
-  "defaultInputModes": [
-    "text/plain",
-    "application/json"
-  ],
-  "defaultOutputModes": [
-    "application/json",
-    "text/plain"
-  ],
+  "defaultInputModes": ["text/plain", "application/json"],
+  "defaultOutputModes": ["application/json", "text/plain"],
   "skills": [
     {
       "id": "scan_source",
       "name": "Scan Anchor/Solana Rust Source",
-      "description": "Runs deterministic Rust syn-AST detectors AG001-AG010 on Anchor/Solana source code and returns structured JSON or SARIF 2.1.0 security findings with exact file:line:col and patch hints.",
-      "tags": [
-        "solana",
-        "anchor",
-        "rust",
-        "security",
-        "static-analysis",
-        "sarif"
-      ],
+      "description": "Runs deterministic Rust syn-AST detectors AG001-AG012 on Anchor/Solana source code and returns structured JSON or SARIF 2.1.0 security findings with exact file:line:col and patch hints.",
+      "tags": ["solana", "anchor", "rust", "security", "static-analysis", "sarif"],
       "examples": [
         "Scan the built-in Vault CPI sample for signer, CPI reload, and arbitrary CPI bugs.",
         "Audit this Anchor Token-2022 deposit instruction for transfer-fee accounting hazards."
@@ -42,24 +29,15 @@
     },
     {
       "id": "list_rules",
-      "name": "List Security Rules (AG001-AG010)",
-      "description": "Lists all 10 deterministic Solana/Anchor static security detectors with severity, CWE, and Anchor vulnerability class.",
-      "tags": [
-        "security",
-        "rules",
-        "cwe",
-        "solana"
-      ]
+      "name": "List Security Rules (AG001-AG012)",
+      "description": "Lists all 12 deterministic Solana/Anchor static security detectors with severity, CWE, and Anchor vulnerability class.",
+      "tags": ["security", "rules", "cwe", "solana"]
     },
     {
       "id": "explain_rule",
       "name": "Explain Security Rule & Remediation",
-      "description": "Returns vulnerable vs safe Anchor 0.30+ patterns and remediation advice for any AnchorGuard rule AG001-AG010.",
-      "tags": [
-        "security",
-        "remediation",
-        "anchor"
-      ]
+      "description": "Returns vulnerable vs safe Anchor 0.30+ patterns and remediation advice for any AnchorGuard rule AG001-AG012.",
+      "tags": ["security", "remediation", "anchor"]
     }
   ],
   "interfaces": {

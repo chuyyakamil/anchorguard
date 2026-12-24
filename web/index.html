@@ -23,7 +23,7 @@
       </a>
       <nav class="topnav" aria-label="Primary navigation">
         <a href="#workbench">Workbench</a>
-        <a href="#rules">Rules (AG001–AG010)</a>
+        <a href="#rules">Rules (AG001–AG012)</a>
         <a href="#assistant">Agentic Assistant</a>
         <a href="./agent-manifest.json">agent-manifest.json</a>
         <a href="./.well-known/agent-card.json">agent-card.json</a>
@@ -37,12 +37,13 @@
           <h1 id="hero-title">Deterministic Rust AST Security Scanner for Anchor 0.30+ &amp; Token-2022</h1>
           <p>
             Zero-regex <code>syn</code> AST static analysis catching missing signers, post-CPI stale reads,
-            unvalidated <code>remaining_accounts</code>, arbitrary CPI targets, account revival, and Token-2022
-            transfer-fee hazards — runnable via CLI, GitHub SARIF CI, MCP, or the Open Agentic Web browser runtime below.
+            unvalidated <code>remaining_accounts</code>, arbitrary CPI targets, account revival, Token-2022
+            transfer-fee hazards, unsafe <code>realloc</code>, and duplicate mutable accounts — runnable via
+            CLI, GitHub SARIF CI, MCP, or the Open Agentic Web browser runtime below.
           </p>
         </div>
         <div class="meta-pills">
-          <span class="meta-pill"><strong>10</strong> Detectors (AG001–AG010)</span>
+          <span class="meta-pill"><strong>12</strong> Detectors (AG001–AG012)</span>
           <span class="meta-pill"><strong>SARIF</strong> 2.1.0</span>
           <span class="meta-pill"><strong>MCP</strong> JSON-RPC 2.0</span>
           <span class="meta-pill"><strong>OAW</strong> MVP 0.3</span>
@@ -125,7 +126,7 @@
 
       <section id="rules" aria-labelledby="rules-heading">
         <div class="section-head">
-          <h2 id="rules-heading">Detector Catalog (AG001–AG010)</h2>
+          <h2 id="rules-heading">Detector Catalog (AG001–AG012)</h2>
           <p>Deterministic <code>syn</code> AST rules mapped to CWE &amp; Anchor 0.30+ failure classes.</p>
         </div>
         <div id="rules-grid" class="rules-grid"></div>
@@ -138,7 +139,8 @@
         Discovery: <a href="./agent-manifest.json">/agent-manifest.json</a> ·
         <a href="./anchorguard.network.json">/anchorguard.network.json</a> ·
         <a href="./.well-known/agent-card.json">/.well-known/agent-card.json</a> ·
-        <a href="./.well-known/nsdeploy.json">/.well-known/nsdeploy.json</a>
+        <a href="./.well-known/nsdeploy.json">/.well-known/nsdeploy.json</a> ·
+        <a href="./install.sh">/install.sh</a>
       </span>
     </footer>
   </body>

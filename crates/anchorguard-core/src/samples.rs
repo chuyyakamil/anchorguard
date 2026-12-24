@@ -379,6 +379,166 @@ pub enum T22Error {
 }
 "#,
     },
+    SampleProgram {
+        id: "realloc-alias",
+        name: "Unsafe Realloc & Duplicate Mutable Accounts",
+        subtitle: "Unbounded realloc with realloc::zero = false and duplicate mutable Anchor state aliasing",
+        file_name: "programs/ledger/src/lib.rs",
+        rules_targeted: &["AG011", "AG012"],
+        source: r#"use anchor_lang::prelude::*;
+
+declare_id!("Ledg111111111111111111111111111111111111111");
+
+#[program]
+pub mod ledger_protocol {
+    use super::*;
+
+    pub fn resize_note(ctx: Context<ResizeNote>, new_len: usize) -> Result<()> {
+        ctx.accounts.note.body_len = new_len;
+        Ok(())
+    }
+
+    pub fn transfer_credits(ctx: Context<TransferCredits>, amount: u64) -> Result<()> {
+        let from = &mut ctx.accounts.from_ledger;
+        let to = &mut ctx.accounts.to_ledger;
+        from.credits = from
+            .credits
+            .checked_sub(amount)
+            .ok_or(LedgerError::InsufficientCredits)?;
+        to.credits = to
+            .credits
+            .checked_add(amount)
+            .ok_or(LedgerError::MathOverflow)?;
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+#[instruction(new_len: usize)]
+pub struct ResizeNote<'info> {
+    #[account(mut, has_one = authority, realloc = 8 + 40 + new_len, realloc::zero = false)]
+    pub note: Account<'info, NoteAccount>,
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct TransferCredits<'info> {
+    #[account(mut, has_one = authority)]
+    pub from_ledger: Account<'info, UserLedger>,
+    #[account(mut, constraint = to_ledger.is_active)]
+    pub to_ledger: Account<'info, UserLedger>,
+    pub authority: Signer<'info>,
+}
+
+#[account]
+pub struct NoteAccount {
+    pub authority: Pubkey,
+    pub body_len: usize,
+}
+
+#[account]
+pub struct UserLedger {
+    pub authority: Pubkey,
+    pub credits: u64,
+    pub is_active: bool,
+}
+
+#[error_code]
+pub enum LedgerError {
+    #[msg("Insufficient credits")]
+    InsufficientCredits,
+    #[msg("Math overflow")]
+    MathOverflow,
+}
+"#,
+        patched_source: r#"use anchor_lang::prelude::*;
+
+declare_id!("Ledg111111111111111111111111111111111111111");
+
+pub const MAX_NOTE_LEN: usize = 2048;
+
+#[program]
+pub mod ledger_protocol {
+    use super::*;
+
+    pub fn resize_note(ctx: Context<ResizeNote>, new_len: usize) -> Result<()> {
+        require!(new_len <= MAX_NOTE_LEN, LedgerError::NoteTooLarge);
+        ctx.accounts.note.body_len = new_len;
+        Ok(())
+    }
+
+    pub fn transfer_credits(ctx: Context<TransferCredits>, amount: u64) -> Result<()> {
+        let from = &mut ctx.accounts.from_ledger;
+        let to = &mut ctx.accounts.to_ledger;
+        from.credits = from
+            .credits
+            .checked_sub(amount)
+            .ok_or(LedgerError::InsufficientCredits)?;
+        to.credits = to
+            .credits
+            .checked_add(amount)
+            .ok_or(LedgerError::MathOverflow)?;
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+#[instruction(new_len: usize)]
+pub struct ResizeNote<'info> {
+    #[account(
+        mut,
+        has_one = authority,
+        realloc = 8 + 40 + new_len,
+        realloc::payer = authority,
+        realloc::zero = true
+    )]
+    pub note: Account<'info, NoteAccount>,
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct TransferCredits<'info> {
+    #[account(mut, has_one = authority)]
+    pub from_ledger: Account<'info, UserLedger>,
+    #[account(
+        mut,
+        constraint = to_ledger.is_active,
+        constraint = from_ledger.key() != to_ledger.key() @ LedgerError::DuplicateAccount
+    )]
+    pub to_ledger: Account<'info, UserLedger>,
+    pub authority: Signer<'info>,
+}
+
+#[account]
+pub struct NoteAccount {
+    pub authority: Pubkey,
+    pub body_len: usize,
+}
+
+#[account]
+pub struct UserLedger {
+    pub authority: Pubkey,
+    pub credits: u64,
+    pub is_active: bool,
+}
+
+#[error_code]
+pub enum LedgerError {
+    #[msg("Insufficient credits")]
+    InsufficientCredits,
+    #[msg("Math overflow")]
+    MathOverflow,
+    #[msg("Note exceeds maximum permitted length")]
+    NoteTooLarge,
+    #[msg("Source and destination ledger accounts must differ")]
+    DuplicateAccount,
+}
+"#,
+    },
 ];
 
 pub fn all_samples() -> &'static [SampleProgram] {

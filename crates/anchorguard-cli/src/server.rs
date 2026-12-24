@@ -53,6 +53,8 @@ pub fn resolve_web_dir(explicit: Option<PathBuf>) -> PathBuf {
     cwd_web
 }
 
+const INSTALL_SH: &str = include_str!("../../../install.sh");
+
 pub fn build_router(web_dir: PathBuf) -> Router {
     let state = AppState {
         web_dir: Arc::new(web_dir),
@@ -65,10 +67,20 @@ pub fn build_router(web_dir: PathBuf) -> Router {
         .route("/api/samples", get(api_list_samples))
         .route("/api/scan", get(api_scan_get).post(api_scan_post))
         .route("/mcp", post(api_mcp_post).get(api_mcp_info))
+        .route("/install.sh", get(serve_install_sh))
         .route("/", get(serve_index))
         .route("/{*path}", get(serve_static))
         .layer(middleware::from_fn(cors_middleware))
         .with_state(state)
+}
+
+async fn serve_install_sh() -> Response {
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "text/x-shellscript; charset=utf-8")
+        .header(header::CACHE_CONTROL, "public, max-age=300")
+        .body(Body::from(INSTALL_SH))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 async fn cors_middleware(req: Request<Body>, next: Next) -> Response {
@@ -126,7 +138,7 @@ async fn api_get_rule(AxumPath(id): AxumPath<String>) -> Response {
             StatusCode::NOT_FOUND,
             Json(json!({
                 "ok": false,
-                "error": format!("Unknown rule '{id}'. Valid IDs: AG001-AG010.")
+                "error": format!("Unknown rule '{id}'. Valid IDs: AG001-AG012.")
             })),
         )
             .into_response(),

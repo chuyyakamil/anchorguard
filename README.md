@@ -13,17 +13,19 @@ AnchorGuard parses Solana/Anchor Rust programs into full `syn` syntax trees (`pr
 ```text
 anchorguard/
 ├── crates/
-│   ├── anchorguard-core/         # Pure Rust syn-AST analyzer (AG001–AG010)
+│   ├── anchorguard-core/         # Pure Rust syn-AST analyzer (AG001–AG012)
 │   │   ├── src/ast_utils.rs      # Anchor #[derive(Accounts)] & #[account(...)] token parser
 │   │   ├── src/detectors/        # Modular AST detectors (accounts, arithmetic, cpi, token2022)
 │   │   ├── src/sarif.rs          # SARIF 2.1.0 serializer for GitHub Code Scanning
 │   │   ├── src/format.rs         # Annotated human-readable terminal diagnostics
-│   │   ├── src/samples.rs        # 3 built-in real-world vulnerable + patched Anchor fixtures
-│   │   └── tests/detectors_test.rs  # 25 unit tests (10 TP + 10 TN across AG001–AG010 + SARIF)
+│   │   ├── src/samples.rs        # 4 built-in real-world vulnerable + patched Anchor fixtures
+│   │   └── tests/detectors_test.rs  # Comprehensive TP + TN unit tests across AG001–AG012 + SARIF
 │   └── anchorguard-cli/          # Single `anchorguard` binary: scan | rules | mcp | serve
 │       ├── src/mcp.rs            # Stdio & HTTP JSON-RPC 2.0 MCP server
-│       ├── src/server.rs         # Axum Open Agentic Web + REST API + CORS server
+│       ├── src/server.rs         # Axum Open Agentic Web + REST API + /install.sh + CORS server
 │       └── tests/cli_mcp_http_test.rs  # CLI, stdio MCP, HTTP/CORS, Agentic Web tests
+├── action.yml                    # Reusable GitHub Action (`uses: chuyyakamil/anchorguard@v1`)
+├── install.sh                    # Verified POSIX SHA-256 one-line installer (`GET /install.sh`)
 ├── web/                          # Open Agentic Website (dark interactive security workbench)
 │   ├── agent-manifest.json       # Open Agentic Web site manifest
 │   ├── anchorguard.network.json  # 2-agent network (anchorguard_triage + anchorguard_patch_advisor)
@@ -32,12 +34,19 @@ anchorguard/
 │   ├── bridge/                   # Cross-origin iframe action bridge
 │   └── runtime/                  # Unmodified Open Agentic Web reference browser runtime (Apache-2.0)
 └── .github/workflows/
-    └── anchorguard-example.yml   # Reusable GitHub Actions SARIF upload & CI gate
+    ├── anchorguard-example.yml   # Example consumer workflow using `chuyyakamil/anchorguard@v1`
+    └── release.yml               # Static Linux musl + macOS builds + SHA256SUMS GitHub Releases
 ```
 
 ---
 
 ## Quickstart
+
+### Install One-Liner (Linux & macOS, SHA-256 Verified)
+
+```sh
+curl -fsSL https://anchorguard.kamilsolutions.live/install.sh | sh
+```
 
 ### Build & Run Tests
 
@@ -71,8 +80,8 @@ cargo run -p anchorguard-cli -- rules
 cargo run -p anchorguard-cli -- serve --host 127.0.0.1 --port 8787
 ```
 
-Open `http://127.0.0.1:8787/` in a browser to:
-- Load any of 3 built-in real-world vulnerable Anchor programs (**Vault CPI & Signer Bypass**, **Unvalidated `remaining_accounts` & Account Revival**, **Token-2022 Transfer Fee Hazard**) or paste custom Rust/Anchor source.
+Open `http://127.0.0.1:8787/` (or live at `https://anchorguard.kamilsolutions.live/`) in a browser to:
+- Load any of 4 built-in real-world vulnerable Anchor programs (**Vault CPI & Signer Bypass**, **Unvalidated `remaining_accounts` & Account Revival**, **Token-2022 Transfer Fee Hazard**, **Unsafe Realloc & Duplicate Mutable Accounts**) or paste custom Rust/Anchor source.
 - Run instant `syn`-AST scans via `/api/scan`, inspect line-by-line annotated findings, view unified defensive patch diffs, and export SARIF 2.1.0.
 - Chat directly with the embedded Open Agentic Web two-agent network (`anchorguard_triage` + `anchorguard_patch_advisor`) using your own BYOK LLM router key, with mandatory human confirmation dialogs before any irreversible editor patch (`apply_security_patch`).
 
@@ -93,14 +102,14 @@ Open `http://127.0.0.1:8787/` in a browser to:
 
 **Exposed MCP Tools:**
 - `scan_source` — Analyze raw Anchor/Solana Rust source code and return structured JSON findings or SARIF 2.1.0.
-- `list_rules` — Return the complete `AG001`–`AG010` rule catalog with severity, CWE, and remediation guidance.
+- `list_rules` — Return the complete `AG001`–`AG012` rule catalog with severity, CWE, and remediation guidance.
 - `explain_rule` — Return detailed vulnerability mechanics and safe Anchor 0.30+ patterns for a specific rule ID (e.g., `AG004`).
 
 The same JSON-RPC 2.0 MCP handler is also available over HTTP at `POST /mcp` when running `anchorguard serve` (manifest published at `/agent-mcp.json`).
 
 ---
 
-## Security Rule Catalog (`AG001`–`AG010`)
+## Security Rule Catalog (`AG001`–`AG012`)
 
 Every detector operates directly on `syn` Rust AST items, Anchor `#[derive(Accounts)]` attribute token streams, and intra-procedural instruction handler visitors—never regex matching.
 
@@ -114,14 +123,28 @@ Every detector operates directly on `syn` Rust AST items, Anchor `#[derive(Accou
 | **`AG006`** | HIGH | CWE-345 | PDA Canonical Bump / `init_if_needed` | Non-canonical `Pubkey::create_program_address`, `seeds` without canonical `bump`, or `init_if_needed` lacking re-initialization guards. |
 | **`AG007`** | HIGH | CWE-863 | Missing `has_one` / Relationship | Mutable state/vault account paired with an authority or mint in `#[derive(Accounts)]` without `has_one`, `constraint`, PDA `seeds` binding, or runtime key verification. |
 | **`AG008`** | CRITICAL | CWE-829 | Arbitrary CPI Target Program | Unvalidated `AccountInfo`/`UncheckedAccount` passed as the target program to `CpiContext::new`, `CpiContext::new_with_signer`, `invoke`, or `invoke_signed` instead of `Program<'info, T>` / `Interface<'info, T>`. |
-| **`AG009`** | HIGH | CWE-416 | Insecure Account Close / Revival | Manual lamport draining (`**lamports.borrow_mut() = 0` or direct lamport transfer to zero) without zeroing data, writing the closed discriminator, and reassigning owner—instead of Anchor `#[account(close = ...)]`. |
+| **`AG009`** | HIGH | CWE-416 | Insecure Account Close / Revival | Manual lamport draining (`**lamports.borrow_mut() = 0`, `try_borrow_mut_lamports()`, `-=`, or `sub_lamports`) without zeroing data, writing `CLOSED_ACCOUNT_DISCRIMINATOR`, and reassigning owner to System Program—instead of Anchor `#[account(close = ...)]`. |
 | **`AG010`** | HIGH | CWE-682 | Token-2022 Extension Hazards | Legacy `transfer` used alongside `TokenInterface` / `token_2022` instead of `transfer_checked`, or crediting a nominal transfer amount without measuring actual post-transfer balance delta (`after - before`) for transfer-fee mints. |
+| **`AG011`** | HIGH | CWE-789 | Unsafe Account `realloc` | `#[account(realloc = ...)]` missing `realloc::zero = true`, missing a mutable signer `realloc::payer`, using unbounded caller-supplied length, or calling raw `AccountInfo::realloc(_, false)`. |
+| **`AG012`** | HIGH | CWE-362 | Duplicate Mutable Accounts | Two `#[account(mut)]` typed Anchor state accounts of the same struct type without a `!=` key inequality constraint or distinct PDA seeds, allowing exit-serialization overwrite (self-transfer / double-credit aliasing). |
 
 ---
 
 ## GitHub Actions & SARIF 2.1.0
 
-See [`.github/workflows/anchorguard-example.yml`](.github/workflows/anchorguard-example.yml) for a ready-to-use workflow that runs `anchorguard scan ./programs --format sarif --fail-on high`, uploads `anchorguard.sarif` to GitHub Code Scanning via `github/codeql-action/upload-sarif@v3`, and fails pull requests containing High or Critical findings.
+Drop AnchorGuard straight into any Solana / Anchor repository using the reusable GitHub Action (`action.yml`):
+
+```yaml
+- name: Run AnchorGuard AST Security Scan
+  uses: chuyyakamil/anchorguard@v1
+  with:
+    path: ./programs
+    fail-on: high
+    sarif-file: anchorguard.sarif.json
+    upload-sarif: "true"
+```
+
+See [`.github/workflows/anchorguard-example.yml`](.github/workflows/anchorguard-example.yml) for a complete workflow and [`.github/workflows/release.yml`](.github/workflows/release.yml) for static Linux musl + macOS release packaging with `SHA256SUMS`.
 
 ---
 

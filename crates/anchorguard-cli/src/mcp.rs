@@ -10,7 +10,7 @@ pub fn tool_definitions() -> Value {
     json!([
         {
             "name": "scan_source",
-            "description": "Scan Solana / Anchor Rust source code using AnchorGuard's deterministic syn-AST security analyzer (rules AG001-AG010). Returns structured findings with exact file:line:col, severity, CWE, explanation, and patch hints.",
+            "description": "Scan Solana / Anchor Rust source code using AnchorGuard's deterministic syn-AST security analyzer (rules AG001-AG012). Returns structured findings with exact file:line:col, severity, CWE, explanation, and patch hints.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -34,7 +34,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "list_rules",
-            "description": "List all AnchorGuard static security detectors (AG001-AG010) with severity, CWE, Anchor vulnerability class, and summary.",
+            "description": "List all AnchorGuard static security detectors (AG001-AG012) with severity, CWE, Anchor vulnerability class, and summary.",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -43,13 +43,13 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "explain_rule",
-            "description": "Return detailed explanation, CWE mapping, vulnerable pattern, safe Anchor 0.30+ pattern, and remediation guidance for an AnchorGuard rule (AG001-AG010).",
+            "description": "Return detailed explanation, CWE mapping, vulnerable pattern, safe Anchor 0.30+ pattern, and remediation guidance for an AnchorGuard rule (AG001-AG012).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "rule_id": {
                         "type": "string",
-                        "description": "Rule identifier (e.g. AG001 through AG010) or rule slug."
+                        "description": "Rule identifier (e.g. AG001 through AG012) or rule slug."
                     }
                 },
                 "required": ["rule_id"],
@@ -212,7 +212,7 @@ fn handle_tool_call(id: Value, tool_name: &str, args: &Value) -> Value {
                 }
                 None => mcp_tool_error(
                     id,
-                    &format!("Unknown rule '{rule_id}'. Valid rule IDs are AG001 through AG010."),
+                    &format!("Unknown rule '{rule_id}'. Valid rule IDs are AG001 through AG012."),
                 ),
             }
         }

@@ -3,10 +3,10 @@
 
 const API_BASE = new URL("../", import.meta.url).href.replace(/\/$/, "");
 const RULE_IDS = [
-  "AG001", "AG002", "AG003", "AG004", "AG005",
-  "AG006", "AG007", "AG008", "AG009", "AG010",
+  "AG001", "AG002", "AG003", "AG004", "AG005", "AG006",
+  "AG007", "AG008", "AG009", "AG010", "AG011", "AG012",
 ];
-const SAMPLE_IDS = ["vault-cpi", "remaining-accounts", "token2022-fee"];
+const SAMPLE_IDS = ["vault-cpi", "remaining-accounts", "token2022-fee", "realloc-alias"];
 
 class BridgeActions {
   // Public read-only security scanning and rule catalog lookups carry no private session data.
@@ -15,7 +15,7 @@ class BridgeActions {
   static registerActions(actions) {
     actions.register({
       name: "list_rules",
-      description: "List all 10 deterministic AnchorGuard Solana/Anchor security rules (AG001-AG010).",
+      description: "List all 12 deterministic AnchorGuard Solana/Anchor security rules (AG001-AG012).",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.CALLERS,
@@ -34,7 +34,7 @@ class BridgeActions {
 
     actions.register({
       name: "explain_rule",
-      description: "Return CWE mapping, vulnerability description, and safe Anchor 0.30+ pattern for a rule AG001-AG010.",
+      description: "Return CWE mapping, vulnerability description, and safe Anchor 0.30+ pattern for a rule AG001-AG012.",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.CALLERS,
@@ -46,7 +46,7 @@ class BridgeActions {
           ruleId: {
             type: "string",
             enum: RULE_IDS,
-            description: "AnchorGuard rule identifier (AG001 through AG010).",
+            description: "AnchorGuard rule identifier (AG001 through AG012).",
           },
         },
       },

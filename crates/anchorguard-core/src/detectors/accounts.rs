@@ -492,6 +492,20 @@ pub fn detect_insecure_account_close(ctx: &mut AnalysisContext<'_>) {
                 visit::visit_expr_assign(self, node);
             }
 
+            fn visit_expr_binary(&mut self, node: &'ast syn::ExprBinary) {
+                if matches!(node.op, syn::BinOp::SubAssign(_)) {
+                    let lhs_mentions_lamports =
+                        expr_mentions_ident(&node.left, "try_borrow_mut_lamports")
+                            || (expr_mentions_ident(&node.left, "lamports")
+                                && expr_mentions_ident(&node.left, "borrow_mut"));
+                    let rhs_drains_all = expr_mentions_ident(&node.right, "lamports");
+                    if lhs_mentions_lamports && rhs_drains_all {
+                        self.0.push(node.span());
+                    }
+                }
+                visit::visit_expr_binary(self, node);
+            }
+
             fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
                 if node.method == "sub_lamports"
                     && node.args.iter().any(|a| expr_mentions_ident(a, "lamports"))
@@ -508,13 +522,22 @@ pub fn detect_insecure_account_close(ctx: &mut AnalysisContext<'_>) {
             continue;
         }
 
-        // Check whether handler both zeros/marks data closed AND reassigns owner / reallocs to 0
+        // Safe manual close requires writing CLOSED_ACCOUNT_DISCRIMINATOR, clearing/truncating data,
+        // AND reassigning account ownership to the System Program.
+        let mut has_closed_discriminator = false;
         let mut has_data_clear = false;
         let mut has_owner_reassign = false;
         collect_idents_from_tokens(handler.block.to_token_stream(), &mut |id| {
+            if matches!(id, "CLOSED_ACCOUNT_DISCRIMINATOR" | "MAX") {
+                has_closed_discriminator = true;
+            }
             if matches!(
                 id,
-                "CLOSED_ACCOUNT_DISCRIMINATOR" | "fill" | "realloc" | "copy_from_slice"
+                "fill"
+                    | "realloc"
+                    | "copy_from_slice"
+                    | "write_all"
+                    | "CLOSED_ACCOUNT_DISCRIMINATOR"
             ) {
                 has_data_clear = true;
             }
@@ -523,7 +546,7 @@ pub fn detect_insecure_account_close(ctx: &mut AnalysisContext<'_>) {
             }
         });
 
-        if has_data_clear && has_owner_reassign {
+        if has_closed_discriminator && has_data_clear && has_owner_reassign {
             continue;
         }
 
@@ -537,6 +560,312 @@ pub fn detect_insecure_account_close(ctx: &mut AnalysisContext<'_>) {
                 ),
                 "#[account(mut, close = destination, has_one = authority)]\npub target_account: Account<'info, State>,",
             );
+        }
+    }
+}
+
+/// AG011: Unsafe Account `realloc` without `realloc::zero = true`, valid mutable signer `realloc::payer`,
+/// or size bound on caller-supplied reallocation length; also flags raw `AccountInfo::realloc(_, false)`.
+pub fn detect_unsafe_account_realloc(ctx: &mut AnalysisContext<'_>) {
+    let structs = ctx.accounts_structs.clone();
+    for acc_struct in &structs {
+        let handlers = ctx.handlers_for_struct(&acc_struct.name);
+        let handler_params: HashSet<String> = handlers
+            .iter()
+            .flat_map(|h| h.param_names.iter().cloned())
+            .collect();
+
+        for field in &acc_struct.fields {
+            let Some(realloc_expr) = &field.constraints.realloc_expr else {
+                continue;
+            };
+
+            let mut issues: Vec<String> = Vec::new();
+
+            // 1. Check realloc::zero = true hygiene
+            match field.constraints.realloc_zero.as_deref().map(str::trim) {
+                Some("true") => {}
+                Some("false") => {
+                    issues.push(
+                        "`realloc::zero = false` skips zero-initialization of newly allocated bytes, risking stale data resurrection".to_string(),
+                    );
+                }
+                Some(other) => {
+                    issues.push(format!(
+                        "`realloc::zero = {other}` is not statically guaranteed to be `true`"
+                    ));
+                }
+                None => {
+                    issues.push("missing `realloc::zero = true` constraint".to_string());
+                }
+            }
+
+            // 2. Check realloc::payer presence & mut/signer hygiene
+            match field.constraints.realloc_payer.as_deref().map(str::trim) {
+                None => {
+                    issues.push("missing `realloc::payer = <mut_signer>` constraint".to_string());
+                }
+                Some(payer_name) => {
+                    if let Some(payer_field) =
+                        acc_struct.fields.iter().find(|f| f.name == payer_name)
+                    {
+                        let payer_is_signer =
+                            matches!(payer_field.wrapper, AccountWrapperKind::Signer)
+                                || payer_field.constraints.is_signer;
+                        if !payer_field.constraints.is_mut || !payer_is_signer {
+                            issues.push(format!(
+                                "`realloc::payer = {payer_name}` must be both `#[account(mut)]` and `Signer<'info>`"
+                            ));
+                        }
+                    }
+                }
+            }
+
+            // 3. Check unbounded caller-supplied realloc length
+            let param_refs: Vec<String> = field
+                .constraints
+                .realloc_idents
+                .iter()
+                .filter(|id| handler_params.contains(*id))
+                .cloned()
+                .collect();
+            if !param_refs.is_empty() {
+                let bounded_in_constraint = field.constraints.constraints.iter().any(|c| {
+                    (c.contains("<=") || c.contains('<'))
+                        && param_refs.iter().any(|p| c.contains(p.as_str()))
+                });
+                let bounded_in_handlers = !handlers.is_empty()
+                    && handlers.iter().all(|h| {
+                        param_refs
+                            .iter()
+                            .all(|p| block_bounds_param(h.block, p.as_str()))
+                    });
+                if !bounded_in_constraint && !bounded_in_handlers {
+                    issues.push(format!(
+                        "realloc size `{realloc_expr}` depends on unbounded caller input (`{}`) without an explicit upper-bound check (Solana caps per-ix growth at 10 KiB)",
+                        param_refs.join(", ")
+                    ));
+                }
+            }
+
+            if !issues.is_empty() {
+                let suggested_payer = field
+                    .constraints
+                    .realloc_payer
+                    .as_deref()
+                    .unwrap_or("payer");
+                ctx.push_finding(
+                    "AG011",
+                    field.span,
+                    format!(
+                        "Unsafe `realloc` on `{}` in `{}`: {}.",
+                        field.name,
+                        acc_struct.name,
+                        issues.join("; ")
+                    ),
+                    format!(
+                        "#[account(mut, realloc = {realloc_expr}, realloc::payer = {suggested_payer}, realloc::zero = true)]"
+                    ),
+                );
+            }
+        }
+    }
+
+    // Also detect raw low-level `account.realloc(new_len, false)` calls in instruction handlers
+    let handlers = ctx.handlers.clone();
+    for handler in &handlers {
+        struct RawReallocFinder(Vec<proc_macro2::Span>);
+
+        impl<'ast> Visit<'ast> for RawReallocFinder {
+            fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
+                if node.method == "realloc" && node.args.len() >= 2 {
+                    if let Some(Expr::Lit(syn::ExprLit {
+                        lit: syn::Lit::Bool(lb),
+                        ..
+                    })) = node.args.iter().nth(1)
+                    {
+                        if !lb.value {
+                            self.0.push(node.method.span());
+                        }
+                    }
+                }
+                visit::visit_expr_method_call(self, node);
+            }
+        }
+
+        let mut finder = RawReallocFinder(Vec::new());
+        finder.visit_block(handler.block);
+        for span in finder.0 {
+            ctx.push_finding(
+                "AG011",
+                span,
+                format!(
+                    "Low-level `.realloc(..., false)` in `{}` disables zero-initialization (`zero_init = false`), risking stale byte exposure or state resurrection.",
+                    handler.name
+                ),
+                "account_info.realloc(new_len, true)?;",
+            );
+        }
+    }
+}
+
+fn block_bounds_param(block: &Block, param: &str) -> bool {
+    struct BoundChecker<'a> {
+        param: &'a str,
+        bounded: bool,
+    }
+
+    impl<'ast, 'a> Visit<'ast> for BoundChecker<'a> {
+        fn visit_expr_binary(&mut self, node: &'ast syn::ExprBinary) {
+            if matches!(
+                node.op,
+                syn::BinOp::Le(_) | syn::BinOp::Lt(_) | syn::BinOp::Ge(_) | syn::BinOp::Gt(_)
+            ) && (expr_mentions_ident(&node.left, self.param)
+                || expr_mentions_ident(&node.right, self.param))
+            {
+                self.bounded = true;
+            }
+            visit::visit_expr_binary(self, node);
+        }
+
+        fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
+            if matches!(
+                node.method.to_string().as_str(),
+                "min" | "clamp" | "checked_sub"
+            ) && (expr_mentions_ident(&node.receiver, self.param)
+                || node.args.iter().any(|a| expr_mentions_ident(a, self.param)))
+            {
+                self.bounded = true;
+            }
+            visit::visit_expr_method_call(self, node);
+        }
+
+        fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+            let mac_name = mac
+                .path
+                .segments
+                .last()
+                .map(|s| s.ident.to_string())
+                .unwrap_or_default();
+            if matches!(
+                mac_name.as_str(),
+                "require" | "require_gte" | "require_gt" | "assert"
+            ) {
+                let mut has_param = false;
+                let tokens_str = mac.tokens.to_string();
+                collect_idents_from_tokens(mac.tokens.clone(), &mut |id| {
+                    if id == self.param {
+                        has_param = true;
+                    }
+                });
+                if has_param
+                    && (tokens_str.contains("<=")
+                        || tokens_str.contains('<')
+                        || tokens_str.contains(">=")
+                        || tokens_str.contains('>'))
+                {
+                    self.bounded = true;
+                }
+            }
+            visit::visit_macro(self, mac);
+        }
+    }
+
+    let mut checker = BoundChecker {
+        param,
+        bounded: false,
+    };
+    checker.visit_block(block);
+    checker.bounded
+}
+
+/// AG012: Duplicate mutable Anchor state accounts without key inequality constraint (aliasing / exit overwrite).
+pub fn detect_duplicate_mutable_accounts(ctx: &mut AnalysisContext<'_>) {
+    let structs = ctx.accounts_structs.clone();
+    for acc_struct in &structs {
+        let handlers = ctx.handlers_for_struct(&acc_struct.name);
+
+        let mut_state_fields: Vec<_> = acc_struct
+            .fields
+            .iter()
+            .filter(|f| {
+                f.constraints.is_mut
+                    && f.wrapper.is_typed_state()
+                    && f.inner_type.is_some()
+                    && !is_token_or_mint_type(f.inner_type.as_deref())
+            })
+            .collect();
+
+        for i in 0..mut_state_fields.len() {
+            for j in (i + 1)..mut_state_fields.len() {
+                let a = mut_state_fields[i];
+                let b = mut_state_fields[j];
+                if a.inner_type != b.inner_type {
+                    continue;
+                }
+
+                // Anchor `init` accounts cannot alias an already-initialized typed account
+                if a.constraints.is_init != b.constraints.is_init
+                    || (a.constraints.is_init && b.constraints.is_init)
+                {
+                    continue;
+                }
+
+                // Distinct static addresses cannot alias
+                if let (Some(addr_a), Some(addr_b)) =
+                    (&a.constraints.address, &b.constraints.address)
+                {
+                    if addr_a != addr_b {
+                        continue;
+                    }
+                }
+
+                // Distinct PDA seeds cannot collide
+                if let (Some(seeds_a), Some(seeds_b)) =
+                    (&a.constraints.seeds_expr, &b.constraints.seeds_expr)
+                {
+                    if seeds_a != seeds_b {
+                        continue;
+                    }
+                }
+
+                // Check `#[account(constraint = a.key() != b.key())]` on either field
+                let has_neq_constraint = a
+                    .constraints
+                    .constraints
+                    .iter()
+                    .any(|c| c.contains("!=") && c.contains(b.name.as_str()))
+                    || b.constraints
+                        .constraints
+                        .iter()
+                        .any(|c| c.contains("!=") && c.contains(a.name.as_str()));
+                if has_neq_constraint {
+                    continue;
+                }
+
+                // Check explicit runtime key comparison in all handlers for this Accounts struct
+                let checked_in_handler = !handlers.is_empty()
+                    && handlers
+                        .iter()
+                        .all(|h| block_compares_keys(h.block, &a.name, &b.name));
+                if checked_in_handler {
+                    continue;
+                }
+
+                let ty_name = b.inner_type.as_deref().unwrap_or("State");
+                ctx.push_finding(
+                    "AG012",
+                    b.span,
+                    format!(
+                        "Mutable accounts `{}` and `{}` in `{}` share the same state type `{}` without a `!=` key inequality constraint or distinct PDA seeds; passing the same account twice causes Anchor's exit serialization to overwrite `{}` with `{}`.",
+                        a.name, b.name, acc_struct.name, ty_name, a.name, b.name
+                    ),
+                    format!(
+                        "#[account(mut, constraint = {}.key() != {}.key() @ ErrorCode::DuplicateAccount)]\npub {}: Account<'info, {}>,",
+                        a.name, b.name, b.name, ty_name
+                    ),
+                );
+            }
         }
     }
 }

@@ -14,9 +14,9 @@ fn has_rule(source: &str, rule_id: &str) -> bool {
 }
 
 #[test]
-fn catalog_has_all_10_rules() {
-    assert_eq!(all_rules().len(), 10);
-    for i in 1..=10 {
+fn catalog_has_all_12_rules() {
+    assert_eq!(all_rules().len(), 12);
+    for i in 1..=12 {
         let id = format!("AG{i:03}");
         assert!(find_rule(&id).is_some(), "missing rule {id}");
     }
@@ -593,6 +593,87 @@ pub struct CloseVault<'info> {
     assert!(!has_rule(src, "AG009"), "unexpected AG009 FP");
 }
 
+#[test]
+fn ag009_tp_lamports_borrow_mut_zero_missing_closed_discriminator() {
+    let src = r#"
+use anchor_lang::prelude::*;
+
+#[program]
+pub mod close_prog {
+    use super::*;
+    pub fn drain_without_disc(ctx: Context<DrainVault>) -> Result<()> {
+        let info = ctx.accounts.vault.to_account_info();
+        let lamports = info.lamports();
+        **ctx.accounts.destination.lamports.borrow_mut() = ctx
+            .accounts
+            .destination
+            .lamports()
+            .checked_add(lamports)
+            .unwrap();
+        **info.lamports.borrow_mut() = 0;
+        info.try_borrow_mut_data()?.fill(0);
+        info.assign(&system_program::ID);
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+pub struct DrainVault<'info> {
+    #[account(mut, has_one = authority)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+    /// CHECK: Destination receives reclaimed lamports.
+    #[account(mut)]
+    pub destination: AccountInfo<'info>,
+}
+"#;
+    assert!(
+        has_rule(src, "AG009"),
+        "expected AG009 TP when CLOSED_ACCOUNT_DISCRIMINATOR is omitted"
+    );
+}
+
+#[test]
+fn ag009_tn_complete_manual_close_with_closed_discriminator_is_safe() {
+    let src = r#"
+use anchor_lang::prelude::*;
+use anchor_lang::__private::CLOSED_ACCOUNT_DISCRIMINATOR;
+
+#[program]
+pub mod close_prog {
+    use super::*;
+    pub fn close_manually(ctx: Context<DrainVault>) -> Result<()> {
+        let info = ctx.accounts.vault.to_account_info();
+        let lamports = info.lamports();
+        **ctx.accounts.destination.lamports.borrow_mut() = ctx
+            .accounts
+            .destination
+            .lamports()
+            .checked_add(lamports)
+            .unwrap();
+        **info.lamports.borrow_mut() = 0;
+        let mut data = info.try_borrow_mut_data()?;
+        data.fill(0);
+        data[..8].copy_from_slice(&CLOSED_ACCOUNT_DISCRIMINATOR);
+        drop(data);
+        info.assign(&system_program::ID);
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+pub struct DrainVault<'info> {
+    #[account(mut, has_one = authority)]
+    pub vault: Account<'info, Vault>,
+    pub authority: Signer<'info>,
+    /// CHECK: Destination receives reclaimed lamports.
+    #[account(mut)]
+    pub destination: AccountInfo<'info>,
+}
+"#;
+    assert!(!has_rule(src, "AG009"), "unexpected AG009 FP");
+}
+
 // ============================================================================
 // AG010: Token-2022 extension hazards (unchecked transfer & transfer-fee delta)
 // ============================================================================
@@ -723,12 +804,241 @@ pub struct Deposit<'info> {
 }
 
 // ============================================================================
+// AG011: Unsafe Account realloc (missing realloc::zero = true, payer, or bound)
+// ============================================================================
+
+#[test]
+fn ag011_tp_unsafe_realloc_zero_false_missing_payer_and_unbounded() {
+    let src = r#"
+use anchor_lang::prelude::*;
+
+#[program]
+pub mod note_prog {
+    use super::*;
+    pub fn resize(ctx: Context<Resize>, new_len: usize) -> Result<()> {
+        ctx.accounts.note.len = new_len;
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+#[instruction(new_len: usize)]
+pub struct Resize<'info> {
+    #[account(mut, has_one = authority, realloc = 8 + 40 + new_len, realloc::zero = false)]
+    pub note: Account<'info, Note>,
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+"#;
+    let report = scan_source(src, "lib.rs");
+    let finding = report
+        .findings
+        .iter()
+        .find(|f| f.rule_id == "AG011")
+        .expect("expected AG011 TP");
+    assert!(finding.message.contains("realloc::zero = false"));
+    assert!(finding.message.contains("realloc::payer"));
+    assert!(finding.message.contains("unbounded"));
+}
+
+#[test]
+fn ag011_tp_raw_account_info_realloc_zero_false() {
+    let src = r#"
+use anchor_lang::prelude::*;
+
+#[program]
+pub mod raw_realloc {
+    use super::*;
+    pub fn grow(ctx: Context<Grow>, new_len: usize) -> Result<()> {
+        require!(new_len <= 1024, Err::TooBig);
+        ctx.accounts.note.to_account_info().realloc(new_len, false)?;
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+pub struct Grow<'info> {
+    #[account(mut, has_one = authority)]
+    pub note: Account<'info, Note>,
+    pub authority: Signer<'info>,
+}
+"#;
+    assert!(
+        has_rule(src, "AG011"),
+        "expected AG011 TP on raw AccountInfo::realloc(_, false)"
+    );
+}
+
+#[test]
+fn ag011_tp_non_mut_realloc_payer_flagged() {
+    let src = r#"
+use anchor_lang::prelude::*;
+
+#[program]
+pub mod note_prog {
+    use super::*;
+    pub fn resize(ctx: Context<Resize>, new_len: usize) -> Result<()> {
+        require!(new_len <= 512, NoteErr::TooLarge);
+        ctx.accounts.note.len = new_len;
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+#[instruction(new_len: usize)]
+pub struct Resize<'info> {
+    #[account(
+        mut,
+        has_one = authority,
+        realloc = 8 + 40 + new_len,
+        realloc::payer = authority,
+        realloc::zero = true
+    )]
+    pub note: Account<'info, Note>,
+    pub authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+"#;
+    let report = scan_source(src, "lib.rs");
+    let finding = report
+        .findings
+        .iter()
+        .find(|f| f.rule_id == "AG011")
+        .expect("expected AG011 TP when realloc::payer is not mut");
+    assert!(finding.message.contains("realloc::payer = authority"));
+}
+
+#[test]
+fn ag011_tn_bounded_realloc_with_mut_signer_payer_and_zero_true() {
+    let src = r#"
+use anchor_lang::prelude::*;
+
+#[program]
+pub mod note_prog {
+    use super::*;
+    pub fn resize(ctx: Context<Resize>, new_len: usize) -> Result<()> {
+        require!(new_len <= 2048, NoteErr::TooLarge);
+        ctx.accounts.note.len = new_len;
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+#[instruction(new_len: usize)]
+pub struct Resize<'info> {
+    #[account(
+        mut,
+        has_one = authority,
+        realloc = 8 + 40 + new_len,
+        realloc::payer = authority,
+        realloc::zero = true
+    )]
+    pub note: Account<'info, Note>,
+    #[account(mut)]
+    pub authority: Signer<'info>,
+    pub system_program: Program<'info, System>,
+}
+"#;
+    assert!(!has_rule(src, "AG011"), "unexpected AG011 FP");
+}
+
+// ============================================================================
+// AG012: Duplicate mutable Anchor state accounts without key inequality check
+// ============================================================================
+
+#[test]
+fn ag012_tp_duplicate_mutable_state_accounts() {
+    let src = r#"
+use anchor_lang::prelude::*;
+
+#[program]
+pub mod ledger {
+    use super::*;
+    pub fn transfer(ctx: Context<Transfer>, amount: u64) -> Result<()> {
+        ctx.accounts.from.balance = ctx.accounts.from.balance.checked_sub(amount).unwrap();
+        ctx.accounts.to.balance = ctx.accounts.to.balance.checked_add(amount).unwrap();
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+pub struct Transfer<'info> {
+    #[account(mut, has_one = authority)]
+    pub from: Account<'info, Ledger>,
+    #[account(mut, constraint = to.is_active)]
+    pub to: Account<'info, Ledger>,
+    pub authority: Signer<'info>,
+}
+"#;
+    assert!(has_rule(src, "AG012"), "expected AG012 TP");
+}
+
+#[test]
+fn ag012_tn_key_inequality_constraint_and_distinct_seeds_are_safe() {
+    let src_constraint = r#"
+use anchor_lang::prelude::*;
+
+#[program]
+pub mod ledger {
+    use super::*;
+    pub fn transfer(ctx: Context<Transfer>, amount: u64) -> Result<()> {
+        ctx.accounts.from.balance = ctx.accounts.from.balance.checked_sub(amount).unwrap();
+        ctx.accounts.to.balance = ctx.accounts.to.balance.checked_add(amount).unwrap();
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+pub struct Transfer<'info> {
+    #[account(mut, has_one = authority)]
+    pub from: Account<'info, Ledger>,
+    #[account(mut, constraint = from.key() != to.key() @ Err::DuplicateAccount)]
+    pub to: Account<'info, Ledger>,
+    pub authority: Signer<'info>,
+}
+"#;
+    assert!(
+        !has_rule(src_constraint, "AG012"),
+        "unexpected AG012 FP with != constraint"
+    );
+
+    let src_seeds = r#"
+use anchor_lang::prelude::*;
+
+#[program]
+pub mod ledger {
+    use super::*;
+    pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        ctx.accounts.primary.balance = ctx.accounts.primary.balance.checked_add(1).unwrap();
+        ctx.accounts.reserve.balance = ctx.accounts.reserve.balance.checked_add(1).unwrap();
+        Ok(())
+    }
+}
+
+#[derive(Accounts)]
+pub struct Settle<'info> {
+    #[account(mut, seeds = [b"primary", authority.key().as_ref()], bump)]
+    pub primary: Account<'info, Ledger>,
+    #[account(mut, seeds = [b"reserve", authority.key().as_ref()], bump)]
+    pub reserve: Account<'info, Ledger>,
+    pub authority: Signer<'info>,
+}
+"#;
+    assert!(
+        !has_rule(src_seeds, "AG012"),
+        "unexpected AG012 FP with distinct PDA seeds"
+    );
+}
+
+// ============================================================================
 // Built-in Samples, SARIF 2.1.0 Schema, Text Formatter & Directory Scan Tests
 // ============================================================================
 
 #[test]
 fn builtin_samples_trigger_targeted_rules_and_patches_scan_clean() {
-    assert_eq!(all_samples().len(), 3);
+    assert_eq!(all_samples().len(), 4);
+    let mut covered_rules = std::collections::HashSet::new();
     for sample in all_samples() {
         let vuln_report = scan_source(sample.source, sample.file_name);
         assert!(
@@ -738,6 +1048,7 @@ fn builtin_samples_trigger_targeted_rules_and_patches_scan_clean() {
             vuln_report.parse_errors
         );
         for expected in sample.rules_targeted {
+            covered_rules.insert(*expected);
             assert!(
                 vuln_report.findings.iter().any(|f| f.rule_id == *expected),
                 "sample {} expected rule {}, found {:?}",
@@ -765,6 +1076,11 @@ fn builtin_samples_trigger_targeted_rules_and_patches_scan_clean() {
             safe_report.findings
         );
     }
+    assert_eq!(
+        covered_rules.len(),
+        12,
+        "built-in samples should cover all 12 rules AG001-AG012"
+    );
 }
 
 #[test]
@@ -782,7 +1098,7 @@ fn sarif_2_1_0_schema_structure_is_valid() {
     assert_eq!(runs.len(), 1);
     let driver = &runs[0]["tool"]["driver"];
     assert_eq!(driver["name"], "AnchorGuard");
-    assert_eq!(driver["rules"].as_array().unwrap().len(), 10);
+    assert_eq!(driver["rules"].as_array().unwrap().len(), 12);
 
     let results = runs[0]["results"].as_array().expect("results array");
     assert_eq!(results.len(), report.findings.len());

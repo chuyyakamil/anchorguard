@@ -6,10 +6,10 @@
 import { Workbench } from "./js/workbench.js";
 
 const RULE_IDS = [
-  "AG001", "AG002", "AG003", "AG004", "AG005",
-  "AG006", "AG007", "AG008", "AG009", "AG010",
+  "AG001", "AG002", "AG003", "AG004", "AG005", "AG006",
+  "AG007", "AG008", "AG009", "AG010", "AG011", "AG012",
 ];
-const SAMPLE_IDS = ["vault-cpi", "remaining-accounts", "token2022-fee"];
+const SAMPLE_IDS = ["vault-cpi", "remaining-accounts", "token2022-fee", "realloc-alias"];
 
 class AnchorGuardSiteActions {
   static registerActions(actions) {
@@ -49,7 +49,7 @@ class AnchorGuardSiteActions {
   static listRulesAction() {
     return {
       name: "list_rules",
-      description: "List all 10 deterministic AnchorGuard Solana/Anchor security detectors (AG001 through AG010) with severity, CWE, and summary.",
+      description: "List all 12 deterministic AnchorGuard Solana/Anchor security detectors (AG001 through AG012) with severity, CWE, and summary.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -84,7 +84,7 @@ class AnchorGuardSiteActions {
   static explainRuleAction() {
     return {
       name: "explain_rule",
-      description: "Return full documentation, CWE mapping, vulnerable pattern, safe Anchor 0.30+ pattern, and remediation for a rule AG001-AG010.",
+      description: "Return full documentation, CWE mapping, vulnerable pattern, safe Anchor 0.30+ pattern, and remediation for a rule AG001-AG012.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -94,7 +94,7 @@ class AnchorGuardSiteActions {
           ruleId: {
             type: "string",
             enum: RULE_IDS,
-            description: "AnchorGuard rule ID (AG001 through AG010).",
+            description: "AnchorGuard rule ID (AG001 through AG012).",
           },
         },
       },
@@ -123,7 +123,7 @@ class AnchorGuardSiteActions {
           sampleId: {
             type: "string",
             enum: [...SAMPLE_IDS, "current"],
-            description: "Which target to scan: vault-cpi, remaining-accounts, token2022-fee, or current editor buffer.",
+            description: "Which target to scan: vault-cpi, remaining-accounts, token2022-fee, realloc-alias, or current editor buffer.",
           },
           source: {
             type: "string",
@@ -157,7 +157,7 @@ class AnchorGuardSiteActions {
   static loadSampleAction() {
     return {
       name: "load_sample",
-      description: "Load one of the three built-in vulnerable Anchor 0.30+ samples (vault-cpi, remaining-accounts, token2022-fee) into the workbench editor and scan it.",
+      description: "Load one of the four built-in vulnerable Anchor 0.30+ samples (vault-cpi, remaining-accounts, token2022-fee, realloc-alias) into the workbench editor and scan it.",
       effect: "write",
       inputSchema: {
         type: "object",
@@ -191,7 +191,7 @@ class AnchorGuardSiteActions {
           ruleId: {
             type: "string",
             enum: RULE_IDS,
-            description: "Primary AnchorGuard rule ID addressed by the patch (AG001-AG010).",
+            description: "Primary AnchorGuard rule ID addressed by the patch (AG001-AG012).",
           },
           summary: {
             type: "string",

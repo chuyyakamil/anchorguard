@@ -13,7 +13,7 @@
       "name": "anchorguard",
       "front_man": "anchorguard_triage",
       "hocon": "./anchorguard.network.json",
-      "description": "Deterministic Rust syn-AST security analyzer for Solana and Anchor 0.30+ programs (rules AG001-AG010) with SARIF 2.1.0 diagnostics and defensive patch guidance.",
+      "description": "Deterministic Rust syn-AST security analyzer for Solana and Anchor 0.30+ programs (rules AG001-AG012) with SARIF 2.1.0 diagnostics and defensive patch guidance.",
       "tags": [
         "agentified-website",
         "solana",
@@ -25,7 +25,7 @@
       "sample_queries": [
         "Scan the Vault CPI sample and summarize all critical and high findings with exact line numbers.",
         "Load the Token-2022 Transfer Fee sample, scan it, and explain why crediting nominal amount causes insolvency.",
-        "List all 10 AnchorGuard security rules and explain AG004 (missing .reload() after CPI).",
+        "List all 12 AnchorGuard security rules and explain AG011 (unsafe realloc) and AG012 (duplicate mutable accounts).",
         "Load the Remaining Accounts sample, audit it, and propose a minimal Anchor 0.30+ patch."
       ]
     }

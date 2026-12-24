@@ -278,9 +278,10 @@ export class Workbench {
       const clean = document.createElement("div");
       clean.className = "clean-state";
       const h = document.createElement("h3");
-      h.textContent = "All 10 AnchorGuard AST checks passed";
+      const count = report.rules_evaluated || this.rules.length || 12;
+      h.textContent = `All ${count} AnchorGuard AST checks passed`;
       const p = document.createElement("p");
-      p.textContent = "Zero vulnerabilities detected across AG001–AG010 in this source buffer.";
+      p.textContent = "Zero vulnerabilities detected across AG001–AG012 in this source buffer.";
       clean.append(h, p);
       this.viewFindingsEl.append(clean);
       return;

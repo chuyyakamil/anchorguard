@@ -59,7 +59,7 @@ fn mcp_jsonrpc_lifecycle_and_tools() {
     }))
     .unwrap();
     assert_eq!(rules_call["result"]["isError"], false);
-    assert_eq!(rules_call["result"]["structuredContent"]["count"], 10);
+    assert_eq!(rules_call["result"]["structuredContent"]["count"], 12);
 
     let explain = process_jsonrpc_value(json!({
         "jsonrpc": "2.0",
@@ -114,7 +114,7 @@ fn cli_binary_scan_rules_and_stdio_mcp() {
         .expect("run rules");
     assert!(rules_out.status.success());
     let rules_json: Value = serde_json::from_slice(&rules_out.stdout).unwrap();
-    assert_eq!(rules_json.as_array().unwrap().len(), 10);
+    assert_eq!(rules_json.as_array().unwrap().len(), 12);
 
     // 2. `anchorguard scan` on temp vulnerable & safe files with `--fail-on high`
     let dir = std::env::temp_dir().join(format!("anchorguard-cli-test-{}", std::process::id()));
@@ -320,7 +320,48 @@ async fn http_api_scan_rules_samples_and_mcp() {
         .unwrap();
     assert_eq!(rules_resp.status(), StatusCode::OK);
     let rules = body_to_json(rules_resp).await;
-    assert_eq!(rules["count"], 10);
+    assert_eq!(rules["count"], 12);
+
+    // GET /install.sh serves POSIX installer script with 200 OK
+    let install_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/install.sh")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(install_resp.status(), StatusCode::OK);
+    let install_ct = install_resp
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert!(install_ct.contains("shellscript"));
+    let install_bytes = install_resp.into_body().collect().await.unwrap().to_bytes();
+    let install_body = String::from_utf8(install_bytes.to_vec()).unwrap();
+    assert!(install_body.starts_with("#!/bin/sh"));
+    assert!(install_body.contains("chuyyakamil/anchorguard"));
+
+    // GET /api/rules/AG011 & AG012
+    for rid in ["AG011", "AG012"] {
+        let r = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/api/rules/{rid}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(r.status(), StatusCode::OK);
+        let rj = body_to_json(r).await;
+        assert_eq!(rj["id"], rid);
+    }
 
     // GET /api/scan?sample=vault-cpi (read-only GET used by Open Agentic Web site actions)
     let scan_get = app
