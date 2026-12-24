@@ -1,7 +1,13 @@
 {
   "brand": "AnchorGuard Security Workbench",
+  "url": "https://anchorguard.kamilsolutions.live/",
   "homepage": "https://anchorguard.kamilsolutions.live",
   "repository": "https://github.com/chuyyakamil/anchorguard",
+  "provider": {
+    "name": "Kamil Solutions",
+    "url": "https://kamilsolutions.live",
+    "contact": "kamil228778@gmail.com"
+  },
   "networks": [
     {
       "name": "anchorguard",

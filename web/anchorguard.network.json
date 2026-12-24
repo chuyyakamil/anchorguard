@@ -1,7 +1,10 @@
 {
   "metadata": {
+    "url": "https://anchorguard.kamilsolutions.live/",
     "homepage": "https://anchorguard.kamilsolutions.live",
     "repository": "https://github.com/chuyyakamil/anchorguard",
+    "publisher": "Kamil Solutions",
+    "contact": "kamil228778@gmail.com",
     "description": "Deterministic Rust syn-AST security analyzer and remediation assistant for Solana & Anchor 0.30+ programs (rules AG001-AG010).",
     "sample_queries": [
       "Scan the Vault CPI sample and list all Critical and High vulnerabilities with exact lines.",

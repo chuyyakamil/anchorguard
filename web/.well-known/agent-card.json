@@ -6,21 +6,35 @@
   "protocolVersion": "0.3.0",
   "provider": {
     "organization": "Kamil Solutions",
-    "url": "https://github.com/chuyyakamil/anchorguard"
+    "url": "https://github.com/chuyyakamil/anchorguard",
+    "homepage": "https://kamilsolutions.live"
   },
   "capabilities": {
     "streaming": false,
     "pushNotifications": false,
     "stateTransitionHistory": false
   },
-  "defaultInputModes": ["text/plain", "application/json"],
-  "defaultOutputModes": ["application/json", "text/plain"],
+  "defaultInputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
   "skills": [
     {
       "id": "scan_source",
       "name": "Scan Anchor/Solana Rust Source",
       "description": "Runs deterministic Rust syn-AST detectors AG001-AG010 on Anchor/Solana source code and returns structured JSON or SARIF 2.1.0 security findings with exact file:line:col and patch hints.",
-      "tags": ["solana", "anchor", "rust", "security", "static-analysis", "sarif"],
+      "tags": [
+        "solana",
+        "anchor",
+        "rust",
+        "security",
+        "static-analysis",
+        "sarif"
+      ],
       "examples": [
         "Scan the built-in Vault CPI sample for signer, CPI reload, and arbitrary CPI bugs.",
         "Audit this Anchor Token-2022 deposit instruction for transfer-fee accounting hazards."
@@ -30,20 +44,29 @@
       "id": "list_rules",
       "name": "List Security Rules (AG001-AG010)",
       "description": "Lists all 10 deterministic Solana/Anchor static security detectors with severity, CWE, and Anchor vulnerability class.",
-      "tags": ["security", "rules", "cwe", "solana"]
+      "tags": [
+        "security",
+        "rules",
+        "cwe",
+        "solana"
+      ]
     },
     {
       "id": "explain_rule",
       "name": "Explain Security Rule & Remediation",
       "description": "Returns vulnerable vs safe Anchor 0.30+ patterns and remediation advice for any AnchorGuard rule AG001-AG010.",
-      "tags": ["security", "remediation", "anchor"]
+      "tags": [
+        "security",
+        "remediation",
+        "anchor"
+      ]
     }
   ],
   "interfaces": {
-    "agentic_web_manifest": "/agent-manifest.json",
-    "agentic_web_network": "/anchorguard.network.json",
-    "mcp_http": "/mcp",
-    "rest_scan": "/api/scan",
-    "rest_rules": "/api/rules"
+    "agentic_web_manifest": "https://anchorguard.kamilsolutions.live/agent-manifest.json",
+    "agentic_web_network": "https://anchorguard.kamilsolutions.live/anchorguard.network.json",
+    "mcp_http": "https://anchorguard.kamilsolutions.live/mcp",
+    "rest_scan": "https://anchorguard.kamilsolutions.live/api/scan",
+    "rest_rules": "https://anchorguard.kamilsolutions.live/api/rules"
   }
 }
