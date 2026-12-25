@@ -3,8 +3,9 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="AnchorGuard — Deterministic Rust syn-AST static security analyzer, SARIF 2.1.0 exporter, MCP server, and Open Agentic Web workbench for Solana and Anchor 0.30+ programs.">
-    <title>AnchorGuard — Solana &amp; Anchor 0.30+ Static Security Workbench</title>
+    <meta name="theme-color" content="#111214">
+    <meta name="description" content="AnchorGuard parses Anchor programs with syn and reports 12 account, CPI and arithmetic patterns with line and column spans. CLI, GitHub Action, SARIF 2.1.0 and MCP.">
+    <title>AnchorGuard - static analysis for Anchor programs</title>
     <link rel="canonical" href="https://anchorguard.kamilsolutions.live/">
     <meta property="og:url" content="https://anchorguard.kamilsolutions.live/">
     <meta property="og:site_name" content="Kamil Solutions">
@@ -17,44 +18,36 @@
   <body>
     <header class="topbar">
       <a class="brand" href="./">
-        <img src="favicon.svg" alt="" width="24" height="24">
+        <img src="favicon.svg" alt="" width="22" height="22">
         <span>AnchorGuard</span>
-        <span class="brand-tag">v0.2.0 · syn-AST</span>
+        <span class="brand-tag">0.2.0</span>
       </a>
       <nav class="topnav" aria-label="Primary navigation">
-        <a href="#workbench">Workbench</a>
-        <a href="#rules">Rules (AG001–AG012)</a>
-        <a href="#assistant">Agentic Assistant</a>
-        <a href="./agent-manifest.json">agent-manifest.json</a>
-        <a href="./.well-known/agent-card.json">agent-card.json</a>
-        <a href="./mcp">MCP</a>
+        <a href="#corpus">Benchmark</a>
+        <a href="#rules">Rules</a>
+        <a href="#reference">CLI and CI</a>
+        <a href="#assistant">Assistant</a>
+        <a href="https://github.com/chuyyakamil/anchorguard">GitHub</a>
       </nav>
     </header>
 
     <main class="shell">
-      <section class="hero" aria-labelledby="hero-title">
-        <div>
-          <h1 id="hero-title">Deterministic Rust AST Security Scanner for Anchor 0.30+ &amp; Token-2022</h1>
-          <p>
-            Zero-regex <code>syn</code> AST static analysis catching missing signers, post-CPI stale reads,
-            unvalidated <code>remaining_accounts</code>, arbitrary CPI targets, account revival, Token-2022
-            transfer-fee hazards, unsafe <code>realloc</code>, and duplicate mutable accounts — runnable via
-            CLI, GitHub SARIF CI, MCP, or the Open Agentic Web browser runtime below.
-          </p>
-        </div>
-        <div class="meta-pills">
-          <span class="meta-pill"><strong>12</strong> Detectors (AG001–AG012)</span>
-          <span class="meta-pill"><strong>SARIF</strong> 2.1.0</span>
-          <span class="meta-pill"><strong>MCP</strong> JSON-RPC 2.0</span>
-          <span class="meta-pill"><strong>OAW</strong> MVP 0.3</span>
-        </div>
+      <section class="intro" aria-labelledby="hero-title">
+        <h1 id="hero-title">Static analysis for Anchor programs</h1>
+        <p>
+          Parses Rust with <code>syn</code> and checks 12 account, CPI and arithmetic patterns.
+          It has no type information, so expect findings that need a human read.
+          The <a href="#corpus">benchmark</a> shows how many.
+        </p>
       </section>
 
-      <section id="workbench" class="workbench" aria-label="Interactive Rust AST Security Workbench">
-        <div class="card">
-          <div class="card-header">
-            <div id="sample-tabs" class="sample-tabs" role="tablist" aria-label="Built-in vulnerable Anchor samples"></div>
-            <span id="active-file" class="file-chip">programs/vault/src/lib.rs</span>
+      <section id="workbench" class="workbench" aria-label="Scanner">
+        <div class="pane">
+          <div class="pane-head">
+            <div id="sample-tabs" class="tabs" role="tablist" aria-label="Sample programs"></div>
+          </div>
+          <div class="pane-sub">
+            <span id="active-file" class="mono">programs/vault/src/lib.rs</span>
           </div>
           <div class="editor-wrap">
             <pre id="line-gutter" class="line-gutter" aria-hidden="true">1</pre>
@@ -62,33 +55,31 @@
               id="source-editor"
               spellcheck="false"
               autocomplete="off"
-              aria-label="Solana Anchor Rust source code"
-              placeholder="Paste Solana / Anchor Rust source code here..."
+              autocapitalize="off"
+              wrap="off"
+              aria-label="Anchor Rust source code"
+              placeholder="Paste a .rs file from an Anchor program"
             ></textarea>
           </div>
           <div class="toolbar">
-            <div class="btn-row">
-              <button id="btn-scan" class="btn btn-primary" type="button">Scan AST</button>
-              <button id="btn-diff" class="btn" type="button">Patch Diff</button>
-              <button id="btn-apply-patch" class="btn btn-danger-outline" type="button">Apply Safe Patch</button>
-              <button id="btn-sarif" class="btn" type="button">Export SARIF</button>
-            </div>
-            <span id="scan-latency" class="scan-meta">Ready</span>
+            <button id="btn-scan" class="btn btn-primary" type="button">Scan source</button>
+            <button id="btn-diff" class="btn" type="button">Show patch</button>
+            <button id="btn-apply-patch" class="btn" type="button">Apply patch</button>
+            <button id="btn-sarif" class="btn" type="button">Export SARIF</button>
+            <span id="scan-latency" class="scan-meta" role="status">Loading samples</span>
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <div class="view-tabs" role="tablist" aria-label="Analysis output views">
-              <button id="tab-findings" class="tab-btn" type="button" role="tab" aria-selected="true">Findings</button>
-              <button id="tab-diff" class="tab-btn" type="button" role="tab" aria-selected="false">Defensive Patch Diff</button>
-              <button id="tab-sarif" class="tab-btn" type="button" role="tab" aria-selected="false">SARIF 2.1.0</button>
+        <div class="pane">
+          <div class="pane-head">
+            <div class="tabs" role="tablist" aria-label="Scan output">
+              <button id="tab-findings" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="view-findings">Findings</button>
+              <button id="tab-diff" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="view-diff">Patch</button>
+              <button id="tab-sarif" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="view-sarif">SARIF</button>
             </div>
             <span id="finding-badge" class="sev-pill sev-clean">0 findings</span>
           </div>
-
-          <div id="summary-strip" class="summary-strip" aria-live="polite"></div>
-
+          <div id="summary-strip" class="pane-sub summary-strip" aria-live="polite"></div>
           <div class="panel-body">
             <div id="view-findings" class="finding-list"></div>
             <div id="view-diff" class="hidden"></div>
@@ -99,18 +90,135 @@
         </div>
       </section>
 
-      <section id="assistant" class="assistant-section" aria-labelledby="assistant-heading">
+      <section id="corpus" class="section" aria-labelledby="corpus-heading">
         <div class="section-head">
-          <h2 id="assistant-heading">Open Agentic Web Security Assistant</h2>
-          <p>Runs <code>anchorguard.network.json</code> directly in your browser using your chosen BYOK LLM provider.</p>
+          <h2 id="corpus-heading">Mainnet corpus benchmark</h2>
+          <p>
+            13 public Solana repositories, pinned by commit: 2,869 Rust files and 786,470 lines in 5.8 seconds of
+            summed scan time. The release build reported 2,685 findings, 335 of them in tests and examples.
+            Times are the median of five full process runs on a 12 vCPU VM.
+          </p>
         </div>
-        <p class="assistant-note">
-          Your messages and tool outputs go only to the LLM provider you configure below. All AST scans execute deterministically via
-          <code>website_*</code> site actions; applying a patch to the editor always asks for explicit confirmation first.
-        </p>
-        <p id="assistant-status" role="status">
-          Connecting the Open Agentic Web browser runtime… You can use the deterministic AST workbench above immediately without any API key.
-        </p>
+        <div class="table-scroll" role="region" aria-labelledby="corpus-heading" tabindex="0">
+          <table class="corpus-table">
+            <thead>
+              <tr>
+                <th scope="col">Repository</th>
+                <th scope="col">Commit</th>
+                <th scope="col" class="num">.rs files</th>
+                <th scope="col" class="num">Lines</th>
+                <th scope="col" class="num">Time, ms</th>
+                <th scope="col" class="num">Critical</th>
+                <th scope="col" class="num">High</th>
+                <th scope="col">Top rules</th>
+                <th scope="col">Notes from reading the findings</th>
+              </tr>
+            </thead>
+            <tbody id="corpus-body"><tr><td colspan="9">Loading benchmark-data.json</td></tr></tbody>
+            <tfoot id="corpus-foot"></tfoot>
+          </table>
+        </div>
+
+        <div class="triage">
+          <div class="prose">
+            <h3>What the findings were worth</h3>
+            <p>
+              115 findings were read against the source: every one in four repositories, plus a seeded random sample
+              of eight non-test findings in each of five more. None was a confirmed exploitable bug. 65 were already guarded somewhere the
+              scanner does not look, 42 needed no guard, and 8 were worth a reviewer's time.
+            </p>
+            <p>Most of the noise has three causes:</p>
+            <ul>
+              <li>AG007 misses a relation declared on the other account, such as <code>address = pool.authority</code>, or in an <code>auth()</code> method.</li>
+              <li>AG001 flags CPI helper parameters whose signature the called program checks.</li>
+              <li>AG003 flags every integer cast, including widening ones, and ignores <code>overflow-checks = true</code>.</li>
+            </ul>
+            <p>
+              It also misses things. Analysis stays within one file and one function, and handlers written as
+              <code>impl</code> methods are not visited, so a low count is not a clean bill of health.
+            </p>
+            <p>
+              <a href="https://github.com/chuyyakamil/anchorguard/blob/main/BENCHMARK.md">Method and reproduction steps</a>,
+              <a href="https://github.com/chuyyakamil/anchorguard/blob/main/bench/triage.csv">all 115 verdicts</a>,
+              <a href="./benchmark-data.json">raw data</a>
+            </p>
+          </div>
+          <div class="table-scroll" role="region" aria-label="Triage by rule" tabindex="0">
+            <table class="triage-table">
+              <thead>
+                <tr>
+                  <th scope="col">Rule</th>
+                  <th scope="col" class="num">Read</th>
+                  <th scope="col" class="num">Guarded elsewhere</th>
+                  <th scope="col" class="num">No guard needed</th>
+                  <th scope="col" class="num">Worth review</th>
+                </tr>
+              </thead>
+              <tbody id="triage-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="rules" class="section" aria-labelledby="rules-heading">
+        <div class="section-head">
+          <h2 id="rules-heading">Rules</h2>
+          <p>Twelve checks, each with a CWE and a fixed severity.</p>
+        </div>
+        <div id="rules-grid" class="rules-list"></div>
+      </section>
+
+      <section id="reference" class="section" aria-labelledby="reference-heading">
+        <div class="section-head">
+          <h2 id="reference-heading">CLI and CI</h2>
+          <p>
+            <code>scan</code> exits 0 when nothing reaches the <code>--fail-on</code> threshold, 1 when something does, and 2 on an error.
+          </p>
+        </div>
+        <div class="reference">
+          <div>
+            <h3>Install and scan</h3>
+            <pre class="code-block">curl -fsSL https://anchorguard.kamilsolutions.live/install.sh | sh
+
+anchorguard scan ./programs
+anchorguard scan ./programs --fail-on critical
+anchorguard rules --format json</pre>
+          </div>
+          <div>
+            <h3>GitHub Action</h3>
+            <pre class="code-block">- uses: chuyyakamil/anchorguard@v0.2.0
+  with:
+    path: ./programs
+    fail-on: critical
+    sarif-file: anchorguard.sarif.json
+    upload-sarif: "true"</pre>
+          </div>
+          <div>
+            <h3>SARIF 2.1.0</h3>
+            <pre class="code-block">anchorguard scan ./programs \
+  --format sarif &gt; anchorguard.sarif</pre>
+            <p>Upload it to GitHub code scanning with <code>security-events: write</code>.</p>
+          </div>
+          <div>
+            <h3>MCP server</h3>
+            <pre class="code-block">{ "mcpServers": { "anchorguard": {
+    "command": "anchorguard",
+    "args": ["mcp"] } } }</pre>
+            <p>Tools: <code>scan_source</code>, <code>list_rules</code>, <code>explain_rule</code>. Over HTTP: <a href="./mcp">/mcp</a>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="assistant" class="section" aria-labelledby="assistant-heading">
+        <div class="section-head">
+          <h2 id="assistant-heading">Assistant</h2>
+          <p>
+            Optional. An <a href="https://github.com/cognizant-ai-labs/agentic-web">Open Agentic Web</a> chat that drives the scanner
+            above with your own model key. Messages and tool output go only to the provider you configure,
+            and applying a patch always asks first.
+          </p>
+        </div>
+        <p id="assistant-status" role="status">Loading the assistant. The scanner above works without it.</p>
         <div id="agent-app">
           <div data-ns-slot="header"></div>
           <div class="assistant-tools">
@@ -123,23 +231,15 @@
           <div data-ns-slot="chat"></div>
         </div>
       </section>
-
-      <section id="rules" aria-labelledby="rules-heading">
-        <div class="section-head">
-          <h2 id="rules-heading">Detector Catalog (AG001–AG012)</h2>
-          <p>Deterministic <code>syn</code> AST rules mapped to CWE &amp; Anchor 0.30+ failure classes.</p>
-        </div>
-        <div id="rules-grid" class="rules-grid"></div>
-      </section>
     </main>
 
     <footer>
-      <span>AnchorGuard by <a href="https://kamilsolutions.live">Kamil Solutions</a> · MIT / Apache-2.0 · Solana &amp; Anchor 0.30+ Static Security Analyzer</span>
-      <span>
-        Discovery: <a href="./agent-manifest.json">/agent-manifest.json</a> ·
-        <a href="./anchorguard.network.json">/anchorguard.network.json</a> ·
-        <a href="./.well-known/agent-card.json">/.well-known/agent-card.json</a> ·
-        <a href="./.well-known/nsdeploy.json">/.well-known/nsdeploy.json</a> ·
+      <span><a href="https://kamilsolutions.live">Kamil Solutions</a>, MIT or Apache-2.0</span>
+      <span class="footer-links">
+        <a href="./agent-manifest.json">/agent-manifest.json</a>
+        <a href="./anchorguard.network.json">/anchorguard.network.json</a>
+        <a href="./.well-known/agent-card.json">/.well-known/agent-card.json</a>
+        <a href="./.well-known/nsdeploy.json">/.well-known/nsdeploy.json</a>
         <a href="./install.sh">/install.sh</a>
       </span>
     </footer>

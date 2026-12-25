@@ -162,8 +162,9 @@ export class Workbench {
   async scanCurrent({ viaPost = false } = {}) {
     const source = this.editorEl ? this.editorEl.value : "";
     if (!source.trim()) {
-      return { ok: false, reason: "Editor is empty." };
+      return this.scanFailed("Editor is empty. Paste Rust source or pick a sample.");
     }
+    if (this.scanLatencyEl) this.scanLatencyEl.classList.remove("scan-error");
     const t0 = performance.now();
     let res;
     if (viaPost) {
@@ -184,7 +185,7 @@ export class Workbench {
       res = await fetch(`./api/scan?${qs.toString()}`);
     }
     if (!res.ok) {
-      return { ok: false, reason: `Scan failed (HTTP ${res.status})` };
+      return this.scanFailed(`Scan failed (HTTP ${res.status}). Check the source size and scan again.`);
     }
     const report = await res.json();
     const elapsed = (performance.now() - t0).toFixed(1);
@@ -192,11 +193,20 @@ export class Workbench {
     return { ok: true, report };
   }
 
+  scanFailed(reason) {
+    if (this.scanLatencyEl) {
+      this.scanLatencyEl.textContent = reason;
+      this.scanLatencyEl.classList.add("scan-error");
+    }
+    return { ok: false, reason };
+  }
+
   applyReport(report, elapsedMs) {
     this.lastReport = report;
     this.lastSarif = null;
     if (this.scanLatencyEl) {
-      this.scanLatencyEl.textContent = `Scanned ${report.files_scanned} file · ${report.rules_evaluated} AST rules · ${elapsedMs}ms`;
+      this.scanLatencyEl.classList.remove("scan-error");
+      this.scanLatencyEl.textContent = `${report.rules_evaluated} rules, ${elapsedMs} ms round trip`;
     }
     this.renderSummary(report);
     this.renderFindings(report);
@@ -264,7 +274,7 @@ export class Workbench {
         card.className = "finding-item";
         const title = document.createElement("p");
         title.className = "finding-title";
-        title.textContent = `Rust Syntax Parse Error (${err.file})`;
+        title.textContent = `Could not parse ${err.file}`;
         const msg = document.createElement("p");
         msg.className = "finding-msg";
         msg.textContent = err.message;
@@ -278,10 +288,9 @@ export class Workbench {
       const clean = document.createElement("div");
       clean.className = "clean-state";
       const h = document.createElement("h3");
-      const count = report.rules_evaluated || this.rules.length || 12;
-      h.textContent = `All ${count} AnchorGuard AST checks passed`;
+      h.textContent = "No findings";
       const p = document.createElement("p");
-      p.textContent = "Zero vulnerabilities detected across AG001–AG012 in this source buffer.";
+      p.textContent = "None of the 12 patterns matched this file. That is not proof the program is safe: see the limits below the corpus table.";
       clean.append(h, p);
       this.viewFindingsEl.append(clean);
       return;
@@ -297,7 +306,7 @@ export class Workbench {
 
       const sev = document.createElement("span");
       sev.className = `sev-pill sev-${f.severity}`;
-      sev.textContent = `${f.severity.toUpperCase()} · ${f.rule_id}`;
+      sev.textContent = `${f.rule_id} ${f.severity}`;
 
       const cwe = document.createElement("span");
       cwe.className = "meta-pill";
@@ -305,7 +314,8 @@ export class Workbench {
 
       const loc = document.createElement("span");
       loc.className = "finding-loc";
-      loc.textContent = `${f.file}:${f.line}:${f.column}`;
+      loc.textContent = `${f.file.split("/").pop()}:${f.line}:${f.column}`;
+      loc.title = f.file;
 
       top.append(sev, cwe, loc);
 
@@ -315,20 +325,20 @@ export class Workbench {
 
       const msg = document.createElement("p");
       msg.className = "finding-msg";
-      msg.textContent = f.message;
+      appendInlineCode(msg, f.message);
 
       item.append(top, title, msg);
 
       if (f.snippet) {
         const pre = document.createElement("pre");
         pre.className = "code-block";
-        pre.textContent = f.snippet;
+        pre.textContent = f.snippet.trim();
         item.append(pre);
       }
 
       const fix = document.createElement("div");
       fix.className = "finding-fix";
-      fix.textContent = `Remediation: ${f.remediation}`;
+      appendInlineCode(fix, f.remediation);
       if (f.patch_hint) {
         const hintPre = document.createElement("pre");
         hintPre.className = "code-block";
@@ -355,7 +365,7 @@ export class Workbench {
     document.querySelectorAll(".finding-item.selected").forEach((el) => el.classList.remove("selected"));
     cardEl?.classList.add("selected");
     if (this.editorEl) {
-      const lineHeight = 19.375;
+      const lineHeight = parseFloat(getComputedStyle(this.editorEl).lineHeight) || 20;
       this.editorEl.scrollTop = Math.max(0, (lineNumber - 4) * lineHeight);
       if (this.gutterEl) this.gutterEl.scrollTop = this.editorEl.scrollTop;
     }
@@ -375,9 +385,9 @@ export class Workbench {
       const done = document.createElement("div");
       done.className = "clean-state";
       const h = document.createElement("h3");
-      h.textContent = "Buffer matches hardened patch";
+      h.textContent = "Editor matches the patched sample";
       const p = document.createElement("p");
-      p.textContent = "No remaining defensive diff against the built-in safe Anchor 0.30+ reference.";
+      p.textContent = "Nothing left to change against the built-in patched version.";
       done.append(h, p);
       this.viewDiffEl.append(done);
       return;
@@ -451,18 +461,18 @@ export class Workbench {
       id.textContent = `${r.id} · ${r.cwe}`;
       const sev = document.createElement("span");
       sev.className = `sev-pill sev-${r.severity}`;
-      sev.textContent = r.severity.toUpperCase();
+      sev.textContent = r.severity;
       head.append(id, sev);
 
       const h3 = document.createElement("h3");
       h3.textContent = r.title;
 
       const p = document.createElement("p");
-      p.textContent = r.summary;
+      appendInlineCode(p, r.summary);
 
       const details = document.createElement("details");
       const summary = document.createElement("summary");
-      summary.textContent = "Vulnerable vs Safe Anchor pattern";
+      summary.textContent = "Show vulnerable and safe code";
       const vulnPre = document.createElement("pre");
       vulnPre.className = "code-block";
       vulnPre.textContent = `// Vulnerable\n${r.vulnerable_example}`;
@@ -482,10 +492,10 @@ export class Workbench {
     const dialog = document.createElement("dialog");
     dialog.className = "assistant-review";
     const h = document.createElement("h2");
-    h.textContent = `Apply hardened patch for ${sample.name}?`;
+    h.textContent = `Replace the editor with the patched ${sample.name} sample?`;
     h.tabIndex = -1;
     const p = document.createElement("p");
-    p.textContent = "This replaces the current Rust code in the editor with the verified safe Anchor 0.30+ patch and re-runs the AST scanner.";
+    p.textContent = "Your current editor contents are overwritten and the patched sample is scanned.";
     const actions = document.createElement("div");
     actions.className = "dialog-actions";
     const cancel = document.createElement("button");
@@ -495,7 +505,7 @@ export class Workbench {
     cancel.addEventListener("click", () => dialog.close("cancel"));
     const ok = document.createElement("button");
     ok.type = "button";
-    ok.textContent = "Apply safe patch";
+    ok.textContent = "Replace code";
     ok.addEventListener("click", () => dialog.close("confirm"));
     dialog.addEventListener("close", async () => {
       const confirmed = dialog.returnValue === "confirm";
@@ -569,6 +579,19 @@ export class Workbench {
       })),
     };
   }
+}
+
+// Rule text uses backticks for code.
+function appendInlineCode(el, text) {
+  text.split("`").forEach((part, i) => {
+    if (i % 2 === 0) {
+      el.append(part);
+      return;
+    }
+    const code = document.createElement("code");
+    code.textContent = part;
+    el.append(code);
+  });
 }
 
 function computeLineDiff(oldText, newText) {

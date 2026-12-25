@@ -1,0 +1,116 @@
+repo,commit,selection,rule,file,line,verdict,reason
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/instructions/admin/close_creator_fee_share.rs,14,not_needed,account is only a PDA seed or recipient; the admin or payer signs
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/instructions/admin/close_permission_pda.rs,14,not_needed,account is only a PDA seed or recipient; the admin or payer signs
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/instructions/admin/create_creator_fee_share.rs,24,not_needed,account is only a PDA seed or recipient; the admin or payer signs
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/instructions/admin/create_permission_pda.rs,23,not_needed,account is only a PDA seed or recipient; the admin or payer signs
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/instructions/collect_creator_fee_permissionless.rs,20,guarded,address constraint pins the account to pool_state
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/instructions/initialize.rs,444,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/instructions/initialize_with_permission.rs,17,not_needed,account is only a PDA seed or recipient; the admin or payer signs
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,18,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,45,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,75,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,97,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,122,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,147,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,201,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,363,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,364,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG001,programs/cp-swap/src/utils/token.rs,407,guarded,helper function; the caller passes a Signer or the invoked program checks the signature
+raydium-io/raydium-cp-swap,4de1349,all,AG007,programs/cp-swap/src/instructions/admin/collect_fund_fee.rs,26,guarded,the signer is constrained by address or key on its own field
+raydium-io/raydium-cp-swap,4de1349,all,AG007,programs/cp-swap/src/instructions/admin/collect_protocol_fee.rs,27,guarded,the signer is constrained by address or key on its own field
+raydium-io/raydium-cp-swap,4de1349,all,AG007,programs/cp-swap/src/instructions/admin/update_config.rs,14,guarded,the signer is constrained by address or key on its own field
+raydium-io/raydium-cp-swap,4de1349,all,AG005,programs/cp-swap/src/instructions/admin/update_config.rs,25,review,"admin-only, but takes the new owner key from remaining_accounts with unwrap and no check"
+raydium-io/raydium-cp-swap,4de1349,all,AG005,programs/cp-swap/src/instructions/admin/update_config.rs,29,review,"admin-only, but takes the new owner key from remaining_accounts with unwrap and no check"
+raydium-io/raydium-cp-swap,4de1349,all,AG007,programs/cp-swap/src/instructions/admin/update_pool_status.rs,12,guarded,the signer is constrained by address or key on its own field
+raydium-io/raydium-cp-swap,4de1349,all,AG007,programs/cp-swap/src/instructions/collect_creator_fee.rs,26,guarded,the signer is constrained by address or key on its own field
+raydium-io/raydium-cp-swap,4de1349,all,AG007,programs/cp-swap/src/instructions/collect_creator_fee_permissionless.rs,33,not_needed,permissionless instruction; vaults are constrained to the pool and tokens to their owner
+raydium-io/raydium-cp-swap,4de1349,all,AG007,programs/cp-swap/src/instructions/deposit.rs,25,not_needed,permissionless instruction; vaults are constrained to the pool and tokens to their owner
+raydium-io/raydium-cp-swap,4de1349,all,AG005,programs/cp-swap/src/instructions/initialize.rs,224,guarded,callee compares each account with the expected PDA
+raydium-io/raydium-cp-swap,4de1349,all,AG005,programs/cp-swap/src/instructions/initialize_v2.rs,223,guarded,callee compares each account with the expected PDA
+raydium-io/raydium-cp-swap,4de1349,all,AG005,programs/cp-swap/src/instructions/initialize_with_permission.rs,228,guarded,callee compares each account with the expected PDA
+raydium-io/raydium-cp-swap,4de1349,all,AG007,programs/cp-swap/src/instructions/swap_base_input.rs,29,not_needed,permissionless instruction; vaults are constrained to the pool and tokens to their owner
+raydium-io/raydium-cp-swap,4de1349,all,AG003,programs/cp-swap/src/instructions/swap_base_input.rs,76,not_needed,"clock timestamp cast, positive in practice"
+raydium-io/raydium-cp-swap,4de1349,all,AG003,programs/cp-swap/src/instructions/swap_base_output.rs,15,not_needed,"clock timestamp cast, positive in practice"
+raydium-io/raydium-cp-swap,4de1349,all,AG007,programs/cp-swap/src/instructions/withdraw.rs,29,not_needed,permissionless instruction; vaults are constrained to the pool and tokens to their owner
+Squads-Protocol/v4,8c41b25,all,AG001,programs/squads_multisig_program/src/utils/system.rs,8,guarded,helper function; System Program checks the signature
+Squads-Protocol/v4,8c41b25,all,AG007,programs/squads_multisig_program/src/instructions/multisig_remove_spending_limit.rs,24,guarded,require_keys_eq in an access_control method
+Squads-Protocol/v4,8c41b25,all,AG003,programs/squads_multisig_program/src/utils/system.rs,41,not_needed,usize to u64 does not truncate on supported targets
+Squads-Protocol/v4,8c41b25,all,AG003,programs/squads_multisig_program/src/utils/system.rs,82,not_needed,usize to u64 does not truncate on supported targets
+Squads-Protocol/v4,8c41b25,all,AG009,programs/squads_multisig_program/src/utils/system.rs,111,guarded,account is assigned to the System Program and resized to 0 on the next lines
+Squads-Protocol/v4,8c41b25,all,AG011,programs/squads_multisig_program/src/utils/system.rs,114,not_needed,resize to 0 leaves no new bytes to zero
+jito-foundation/jito-programs,71221ce,all,AG001,mev-programs/programs/priority-fee-distribution/src/lib.rs,457,guarded,constraint on the neighbouring claim_status field
+jito-foundation/jito-programs,71221ce,all,AG001,mev-programs/programs/tip-distribution/src/lib.rs,519,guarded,constraint on the neighbouring claim_status field
+jito-foundation/jito-programs,71221ce,all,AG006,example-programs/jito-protecc/programs/jito-protecc/src/lib.rs,131,review,init_if_needed overwrites existing state on a second call; the PDA is per signer
+jito-foundation/jito-programs,71221ce,all,AG006,example-programs/jito-protecc/programs/jito-protecc/src/lib.rs,157,review,init_if_needed overwrites existing state on a second call; the PDA is per signer
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/priority-fee-distribution/src/lib.rs,515,guarded,key comparison in an auth() method called first by the handler
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/priority-fee-distribution/src/lib.rs,577,guarded,key comparison in an auth() method called first by the handler
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/priority-fee-distribution/src/lib.rs,627,guarded,key comparison in an auth() method called first by the handler
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/priority-fee-distribution/src/lib.rs,651,guarded,key comparison in an auth() method called first by the handler
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/tip-distribution/src/lib.rs,577,guarded,key comparison in an auth() method called first by the handler
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/tip-distribution/src/lib.rs,639,guarded,key comparison in an auth() method called first by the handler
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/tip-distribution/src/lib.rs,689,guarded,key comparison in an auth() method called first by the handler
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/tip-distribution/src/lib.rs,798,guarded,key comparison in an auth() method called first by the handler
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/tip-payment/src/lib.rs,527,not_needed,open to any signer by design; recipients are constrained to config
+jito-foundation/jito-programs,71221ce,all,AG007,mev-programs/programs/tip-payment/src/lib.rs,630,not_needed,open to any signer by design; recipients are constrained to config
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/admin/config_validator_system.rs,8,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG011,programs/marinade-finance/src/instructions/admin/realloc_stake_list.rs,25,review,realloc::zero = false is set as described; growth is bounded by the item count
+marinade-finance/liquid-staking-program,ee498aa,all,AG011,programs/marinade-finance/src/instructions/admin/realloc_validator_list.rs,25,review,realloc::zero = false is set as described; growth is bounded by the item count
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/crank/create_canonical_stake.rs,34,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/crank/deactivate_stake.rs,27,not_needed,permissionless instruction
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/crank/deactivate_stake.rs,48,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/crank/merge_stakes.rs,31,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/crank/merge_stakes.rs,33,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG012,programs/marinade-finance/src/instructions/crank/merge_stakes.rs,33,guarded,destination must equal the canonical PDA; the Stake Program rejects merging an account with itself
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/crank/stake_reserve.rs,32,not_needed,permissionless instruction
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/crank/update.rs,38,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/liq_pool/add_liquidity.rs,14,not_needed,permissionless instruction
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/liq_pool/remove_liquidity.rs,14,not_needed,permissionless instruction
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/management/add_validator.rs,11,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/management/emergency_unstake.rs,17,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/management/emergency_unstake.rs,34,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/management/partial_unstake.rs,23,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/management/partial_unstake.rs,40,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/management/set_validator_score.rs,13,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/user/deposit_stake_account.rs,42,guarded,the Stake Program checks the authority during the CPI
+marinade-finance/liquid-staking-program,ee498aa,all,AG007,programs/marinade-finance/src/instructions/user/withdraw_stake_account.rs,82,guarded,the authority field has address = state... or a stake list lookup checks the key
+marinade-finance/liquid-staking-program,ee498aa,all,AG005,programs/marinade-finance/src/lib.rs,40,not_needed,only calls is_empty() on remaining_accounts
+Kamino-Finance/klend,412225a,sample,AG001,programs/klend/src/handlers/handler_init_farms_for_reserve.rs,60,not_needed,forwarded to a CPI that derives it
+Kamino-Finance/klend,412225a,sample,AG001,programs/klend/src/utils/token_transfer.rs,435,guarded,helper function; the token or System program checks the signature
+Kamino-Finance/klend,412225a,sample,AG003,programs/klend/src/utils/constraints.rs,234,not_needed,enum discriminant or widening cast
+Kamino-Finance/klend,412225a,sample,AG001,programs/klend/src/utils/token_transfer.rs,298,guarded,helper function; the token or System program checks the signature
+Kamino-Finance/klend,412225a,sample,AG005,programs/klend/src/handlers/handler_request_elevation_group.rs,13,guarded,the loader checks owner
+Kamino-Finance/klend,412225a,sample,AG001,programs/klend/src/utils/token_transfer.rs,325,guarded,helper function; the token or System program checks the signature
+Kamino-Finance/klend,412225a,sample,AG001,programs/klend/src/utils/accounts.rs,92,guarded,helper function; the token or System program checks the signature
+Kamino-Finance/klend,412225a,sample,AG003,programs/klend/src/handlers/handler_init_obligation.rs,32,not_needed,enum discriminant or widening cast
+drift-labs/protocol-v2,13e8e9b,sample,AG003,programs/drift/src/instructions/admin.rs,5110,not_needed,enum discriminant or widening cast
+drift-labs/protocol-v2,13e8e9b,sample,AG005,programs/drift/src/instructions/keeper.rs,2955,guarded,the map loader checks the discriminator
+drift-labs/protocol-v2,13e8e9b,sample,AG007,programs/drift/src/instructions/lp_admin.rs,1193,guarded,admin key is constrained on the neighbouring field
+drift-labs/protocol-v2,13e8e9b,sample,AG001,programs/drift/src/controller/token.rs,280,not_needed,a new token account owner does not have to sign
+drift-labs/protocol-v2,13e8e9b,sample,AG003,programs/drift/src/instructions/user.rs,1146,not_needed,enum discriminant or widening cast
+drift-labs/protocol-v2,13e8e9b,sample,AG004,programs/drift/src/instructions/keeper.rs,3575,not_needed,"validate_settlement_amount is a local function, not a CPI"
+drift-labs/protocol-v2,13e8e9b,sample,AG007,programs/drift/src/instructions/lp_admin.rs,1163,guarded,admin key is constrained on the neighbouring field
+drift-labs/protocol-v2,13e8e9b,sample,AG012,programs/drift/src/instructions/user.rs,4775,guarded,handler rejects from_user == to_user
+orca-so/whirlpools,044d082,sample,AG007,programs/whirlpool/src/instructions/close_bundled_position.rs,22,guarded,relation is enforced from the neighbouring field or by a verify_* helper
+orca-so/whirlpools,044d082,sample,AG003,programs/whirlpool/src/instructions/v2/collect_reward.rs,75,not_needed,u8 to usize
+orca-so/whirlpools,044d082,sample,AG001,programs/whirlpool/src/instructions/set_reward_emissions_super_authority.rs,14,not_needed,"new authority or owner may be any key, as documented in the source"
+orca-so/whirlpools,044d082,sample,AG001,programs/whirlpool/src/instructions/open_position_with_metadata.rs,25,not_needed,"new authority or owner may be any key, as documented in the source"
+orca-so/whirlpools,044d082,sample,AG007,programs/whirlpool/src/instructions/v2/reposition_liquidity_v2.rs,10,guarded,relation is enforced from the neighbouring field or by a verify_* helper
+orca-so/whirlpools,044d082,sample,AG007,programs/whirlpool/src/instructions/initialize_reward.rs,15,guarded,relation is enforced from the neighbouring field or by a verify_* helper
+orca-so/whirlpools,044d082,sample,AG007,programs/whirlpool/src/instructions/v2/set_reward_emissions.rs,16,guarded,relation is enforced from the neighbouring field or by a verify_* helper
+orca-so/whirlpools,044d082,sample,AG007,programs/whirlpool/src/instructions/v2/initialize_reward.rs,18,guarded,relation is enforced from the neighbouring field or by a verify_* helper
+mrgnlabs/marginfi-v2,a0b0805,sample,AG003,programs/marginfi/src/instructions/marginfi_account/pulse_health.rs,64,not_needed,"timestamp, count or constant expression"
+mrgnlabs/marginfi-v2,a0b0805,sample,AG003,programs/marginfi/src/instructions/solend/deposit.rs,90,review,"plain subtraction; the workspace sets overflow-checks, so it aborts"
+mrgnlabs/marginfi-v2,a0b0805,sample,AG005,programs/marginfi/src/instructions/drift/withdraw.rs,335,guarded,callee matches the bank key and configured oracle keys
+mrgnlabs/marginfi-v2,a0b0805,sample,AG002,programs/solend-mocks/src/cpi.rs,82,review,mock crate; the /// CHECK: comment is missing as reported
+mrgnlabs/marginfi-v2,a0b0805,sample,AG003,programs/marginfi/src/instructions/marginfi_account/liquidate.rs,450,not_needed,"timestamp, count or constant expression"
+mrgnlabs/marginfi-v2,a0b0805,sample,AG003,programs/marginfi/src/instructions/marginfi_account/rebalance.rs,312,not_needed,"timestamp, count or constant expression"
+mrgnlabs/marginfi-v2,a0b0805,sample,AG003,programs/marginfi/src/instructions/marginfi_group/init_bank_metadata.rs,23,not_needed,"timestamp, count or constant expression"
+mrgnlabs/marginfi-v2,a0b0805,sample,AG001,programs/marginfi/src/instructions/solend/deposit.rs,218,guarded,validated by the invoked program
+jito-foundation/restaking,3ca6718,sample,AG003,restaking_program/src/initialize_ncn_vault_slasher_ticket.rs,79,not_needed,size_of or enum cast that cannot truncate
+jito-foundation/restaking,3ca6718,sample,AG009,core/src/lib.rs,111,guarded,account is assigned to the System Program and resized to 0 on the next lines
+jito-foundation/restaking,3ca6718,sample,AG003,vault_program/src/initialize_vault_ncn_slasher_ticket.rs,84,not_needed,size_of or enum cast that cannot truncate
+jito-foundation/restaking,3ca6718,sample,AG003,vault_program/src/initialize_vault_ncn_ticket.rs,80,not_needed,size_of or enum cast that cannot truncate
+jito-foundation/restaking,3ca6718,sample,AG003,vault_program/src/initialize_vault_update_state_tracker.rs,124,not_needed,size_of or enum cast that cannot truncate
+jito-foundation/restaking,3ca6718,sample,AG003,restaking_program/src/initialize_ncn_operator_state.rs,64,not_needed,size_of or enum cast that cannot truncate
+jito-foundation/restaking,3ca6718,sample,AG003,core/src/lib.rs,64,not_needed,size_of or enum cast that cannot truncate
+jito-foundation/restaking,3ca6718,sample,AG003,restaking_program/src/initialize_ncn.rs,43,not_needed,size_of or enum cast that cannot truncate

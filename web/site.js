@@ -3,6 +3,7 @@
 
 import { Workbench } from "./js/workbench.js";
 import { ChatFollow } from "./chat-follow.js";
+import "./js/benchmark.js";
 
 export class AssistantMount {
   static GREETING = "I'm AnchorGuard's security assistant. Ask me to scan the current Solana/Anchor program, inspect rules AG001–AG012, load one of the 4 vulnerable samples, or prepare a defensive Anchor 0.30+ patch.";
@@ -35,7 +36,7 @@ export class AssistantMount {
       const needsKey = AssistantMount.needsKey(booted.engine);
       if (status) {
         status.textContent = needsKey
-          ? "Assistant runtime ready (BYOK). Add your AI provider key under ⚙ AI model settings, or use the deterministic AST workbench above with zero API key."
+          ? "Assistant runtime ready (BYOK). Add your AI provider key under ⚙ AI model settings, or use the scanner above, which needs no key."
           : "Assistant connected to AnchorGuard workbench.";
       }
       if (!needsKey) {
@@ -44,7 +45,7 @@ export class AssistantMount {
       return booted.engine;
     } catch (error) {
       if (status) {
-        status.textContent = "Assistant runtime unavailable. The deterministic AST workbench above remains fully operational.";
+        status.textContent = "Assistant runtime unavailable. The scanner above still works.";
       }
       console.error("AnchorGuard assistant startup failed", error);
       return null;

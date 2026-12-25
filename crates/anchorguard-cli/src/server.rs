@@ -43,12 +43,22 @@ pub fn resolve_web_dir(explicit: Option<PathBuf>) -> PathBuf {
     if cwd_web.join("agent-manifest.json").is_file() {
         return cwd_web;
     }
-    let manifest_web = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-        .join("web");
-    if manifest_web.join("agent-manifest.json").is_file() {
-        return manifest_web;
+    if let Some(manifest_dir) = std::env::var_os("CARGO_MANIFEST_DIR") {
+        let manifest_web = PathBuf::from(manifest_dir)
+            .join("..")
+            .join("..")
+            .join("web");
+        if manifest_web.join("agent-manifest.json").is_file() {
+            return manifest_web;
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1).take(6) {
+            let candidate = ancestor.join("web");
+            if candidate.join("agent-manifest.json").is_file() {
+                return candidate;
+            }
+        }
     }
     cwd_web
 }
