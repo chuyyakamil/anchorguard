@@ -996,6 +996,20 @@ footer {
     white-space: normal;
   }
 
+  .corpus-table {
+    min-width: 38rem;
+  }
+
+  .corpus-table th,
+  .corpus-table td {
+    padding: 0.4375rem 0.5rem;
+  }
+
+  .corpus-table th:last-child,
+  .corpus-table td.note {
+    display: none;
+  }
+
   #agent-app input,
   #agent-app textarea,
   #agent-app select {

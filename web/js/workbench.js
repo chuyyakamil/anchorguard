@@ -253,8 +253,8 @@ export class Workbench {
     const pills = [
       ["Critical", s.critical, "sev-critical"],
       ["High", s.high, "sev-high"],
-      ["Medium", s.medium, "sev-medium"],
-      ["Low", s.low, "sev-low"],
+      ...(s.medium > 0 ? [["Medium", s.medium, "sev-medium"]] : []),
+      ...(s.low > 0 ? [["Low", s.low, "sev-low"]] : []),
     ];
     for (const [label, count, cls] of pills) {
       const el = document.createElement("span");

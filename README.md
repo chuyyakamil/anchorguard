@@ -98,7 +98,7 @@ A complete workflow is in [`.github/workflows/anchorguard-example.yml`](.github/
 | Squads-Protocol/v4 | `8c41b25` | 68 | 11,725 | 96 | 1 | 5 |
 | **Total** | | 2,869 | 786,470 | 5,828 | 406 | 2,279 |
 
-115 findings were read against the source: 65 were guarded somewhere the scanner does not look, 42 needed no guard, 8 were worth a reviewer's time, and none was a confirmed exploitable bug. [BENCHMARK.md](BENCHMARK.md) has the method, the reasons and the steps to reproduce.
+An automated LLM review pass read 115 findings against the source (no human auditor has verified those verdicts yet): 65 were guarded somewhere the scanner does not look, 42 needed no guard, 8 were worth a reviewer's time, and none was a confirmed exploitable bug. [BENCHMARK.md](BENCHMARK.md) has the method, the reasons and the steps to reproduce.
 
 ## Limits
 

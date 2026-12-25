@@ -13,7 +13,7 @@
       "name": "anchorguard",
       "front_man": "anchorguard_triage",
       "hocon": "./anchorguard.network.json",
-      "description": "Deterministic Rust syn-AST security analyzer for Solana and Anchor 0.30+ programs (rules AG001-AG012) with SARIF 2.1.0 diagnostics and defensive patch guidance.",
+      "description": "Static analyzer for Solana Anchor programs (rules AG001-AG012), with SARIF 2.1.0 output and editor patch review.",
       "tags": [
         "agentified-website",
         "solana",

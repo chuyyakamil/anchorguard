@@ -123,8 +123,9 @@
           <div class="prose">
             <h3>What the findings were worth</h3>
             <p>
-              115 findings were read against the source: every one in four repositories, plus a seeded random sample
-              of eight non-test findings in each of five more. None was a confirmed exploitable bug. 65 were already guarded somewhere the
+              An automated LLM review pass read 115 findings against the source (no human auditor has double-checked
+              those verdicts yet): every finding in four repositories, plus a seeded random sample of eight non-test
+              findings in each of five more. None was a confirmed exploitable bug. 65 were already guarded somewhere the
               scanner does not look, 42 needed no guard, and 8 were worth a reviewer's time.
             </p>
             <p>Most of the noise has three causes:</p>
@@ -224,7 +225,7 @@ anchorguard rules --format json</pre>
           <div class="assistant-tools">
             <div data-ns-slot="agents"></div>
             <details class="assistant-settings">
-              <summary>⚙ AI model settings</summary>
+              <summary>AI model settings</summary>
               <div data-ns-slot="settings"></div>
             </details>
           </div>

@@ -5,7 +5,7 @@
     "repository": "https://github.com/chuyyakamil/anchorguard",
     "publisher": "Kamil Solutions",
     "contact": "kamil228778@gmail.com",
-    "description": "Deterministic Rust syn-AST security analyzer and remediation assistant for Solana & Anchor 0.30+ programs (rules AG001-AG012).",
+    "description": "Static analyzer and triage assistant for Solana Anchor programs (rules AG001-AG012).",
     "sample_queries": [
       "Scan the Vault CPI sample and list all Critical and High vulnerabilities with exact lines.",
       "Load the Token-2022 Transfer Fee sample, scan it, and explain AG010.",

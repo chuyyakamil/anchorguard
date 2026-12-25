@@ -6,7 +6,7 @@ AnchorGuard 0.2.0 scanned 13 public Solana repositories at pinned commits: 2,869
 
 ## Method
 
-- Binary: static musl release build, `cargo build --release -p anchorguard-cli --target x86_64-unknown-linux-musl`. SHA-256 `880f2267a7913a3be5422fe44b46126a865f181fce38050d11ea34a0d9537988`. Builds embed local paths, so yours will differ.
+- Binary: static musl release build, `cargo build --release -p anchorguard-cli --target x86_64-unknown-linux-musl`. The shipped `v0.2.0` release binary (7.8 MiB, symbols stripped and source paths remapped with `--remap-path-prefix`) has SHA-256 `9dd56ecfd063563e38113a766c37694779e0a3e84e91decf8e3b4f6401314575` (tarball `882f7cf3b84bc1794eb4f85d21b82f1d8c7d3f05f5a687287ddf9d46ec97aceb`).
 - Machine: KVM guest, 12 vCPU, Intel Core i9-14900KF, Ubuntu 24.04.
 - Each repository is a shallow clone, scanned from its root with `anchorguard scan <repo> --format json`.
 - Time is wall clock for the whole process, median of 5 runs, warm page cache.

@@ -36,7 +36,7 @@ export class AssistantMount {
       const needsKey = AssistantMount.needsKey(booted.engine);
       if (status) {
         status.textContent = needsKey
-          ? "Assistant runtime ready (BYOK). Add your AI provider key under ⚙ AI model settings, or use the scanner above, which needs no key."
+          ? "Assistant runtime ready (BYOK). Add your AI provider key under AI model settings, or use the scanner above, which needs no key."
           : "Assistant connected to AnchorGuard workbench.";
       }
       if (!needsKey) {
