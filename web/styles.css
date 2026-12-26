@@ -997,7 +997,27 @@ footer {
   }
 
   .corpus-table {
-    min-width: 38rem;
+    min-width: 0;
+  }
+
+  /* Repository, critical and high on one line, the note under them. */
+  .corpus-table tr:has(> :nth-child(9)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 3.75rem 3.25rem;
+  }
+
+  .corpus-table tr > :nth-child(2):not([colspan]),
+  .corpus-table tr > :nth-child(3),
+  .corpus-table tr > :nth-child(4),
+  .corpus-table tr > :nth-child(5),
+  .corpus-table tr > :nth-child(8),
+  .corpus-table thead tr > :nth-child(9) {
+    display: none;
+  }
+
+  .corpus-table tbody th {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .corpus-table th,
@@ -1005,9 +1025,9 @@ footer {
     padding: 0.4375rem 0.5rem;
   }
 
-  .corpus-table th:last-child,
   .corpus-table td.note {
-    display: none;
+    grid-column: 1 / -1;
+    min-width: 0;
   }
 
   #agent-app input,

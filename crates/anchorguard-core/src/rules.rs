@@ -64,7 +64,7 @@ pub const RULES: &[RuleMeta] = &[
         description: "Accounts passed in `ctx.remaining_accounts` completely bypass Anchor's #[derive(Accounts)] constraint checks. Iterating over remaining_accounts to deserialize data, credit rewards, or execute CPIs without explicitly checking each account's owner, expected PDA/key, and uniqueness permits arbitrary account spoofing and duplicate-account replay attacks.",
         remediation: "Validate every remaining account before use: assert `acc.owner == &crate::ID` (or the expected program ID), verify its PDA derivation or allowlisted key, deserialize with Account::try_from or discriminator check, and reject duplicate keys.",
         vulnerable_example: "for acc in ctx.remaining_accounts.iter() {\n    let mut data = acc.try_borrow_mut_data()?;\n    credit_user(&mut data, reward)?;\n}",
-        safe_example: "for acc in ctx.remaining_accounts.iter() {\n    require_keys_eq!(*acc.owner, crate::ID, ErrorCode::InvalidOwner);\n    let (expected, _) = Pubkey::find_program_address(&[b\"user\", acc.key.as_ref()], ctx.program_id);\n    require_keys_eq!(acc.key(), expected, ErrorCode::InvalidPda);\n}",
+        safe_example: "for acc in ctx.remaining_accounts.iter() {\n    // Checks the owner and the discriminator.\n    let user: Account<UserState> = Account::try_from(acc)?;\n    let (expected, _) = Pubkey::find_program_address(&[b\"user\", user.wallet.as_ref()], ctx.program_id);\n    require_keys_eq!(acc.key(), expected, ErrorCode::InvalidPda);\n}",
     },
     RuleMeta {
         id: "AG006",
@@ -76,8 +76,8 @@ pub const RULES: &[RuleMeta] = &[
         summary: "Uses non-canonical Pubkey::create_program_address, seeds without canonical bump, or init_if_needed without re-initialization protection.",
         description: "Calling Pubkey::create_program_address with a user-supplied bump allows attackers to derive multiple valid PDAs for the same logical seeds using non-canonical bumps. Similarly, `#[account(init_if_needed, ...)]` on custom state accounts does not fail if the account already exists, enabling attackers to overwrite existing state or authority fields unless an explicit initialization guard checks state.",
         remediation: "Use Anchor's `seeds = [...], bump` (storing and reusing the canonical bump) or `Pubkey::find_program_address`. Avoid `init_if_needed` on custom state accounts, or explicitly enforce `require!(!state.is_initialized, ErrorCode::AlreadyInitialized)` before mutating.",
-        vulnerable_example: "#[account(init_if_needed, payer = user, space = 8 + 64)]\npub vault: Account<'info, Vault>;",
-        safe_example: "#[account(init, payer = user, space = 8 + 64, seeds = [b\"vault\", user.key().as_ref()], bump)]\npub vault: Account<'info, Vault>;",
+        vulnerable_example: "#[account(init_if_needed, payer = user, space = 8 + 64)]\npub vault: Account<'info, Vault>,",
+        safe_example: "#[account(init, payer = user, space = 8 + 64, seeds = [b\"vault\", user.key().as_ref()], bump)]\npub vault: Account<'info, Vault>,",
     },
     RuleMeta {
         id: "AG007",
@@ -142,7 +142,7 @@ pub const RULES: &[RuleMeta] = &[
         description: "In Anchor 0.30+ and Solana programs, reallocating an account with `realloc::zero = false` (or `AccountInfo::realloc(len, false)`) leaves stale memory bytes intact across shrink/grow cycles, risking data corruption or resurrection of deleted records. Omitting a mutable signer `realloc::payer` breaks rent-exemption top-ups, and passing an unbounded instruction parameter into `realloc = ...` risks exceeding Solana's 10 KiB `MAX_PERMITTED_DATA_INCREASE` limit or draining the payer's SOL.",
         remediation: "Always specify `realloc::zero = true`, bind `realloc::payer = <mut_signer>`, and enforce an explicit upper bound on any caller-supplied size argument (e.g., `require!(new_len <= MAX_LEN, ErrorCode::SizeTooLarge)`).",
         vulnerable_example: "#[account(mut, realloc = 8 + 32 + new_len, realloc::zero = false)]\npub note: Account<'info, NoteAccount>,",
-        safe_example: "#[account(mut, has_one = authority, realloc = 8 + 32 + new_len, realloc::payer = authority, realloc::zero = true)]\npub note: Account<'info, NoteAccount>,",
+        safe_example: "#[account(mut, has_one = authority, constraint = new_len <= MAX_NOTE_LEN, realloc = 8 + 32 + new_len, realloc::payer = authority, realloc::zero = true)]\npub note: Account<'info, NoteAccount>,",
     },
     RuleMeta {
         id: "AG012",

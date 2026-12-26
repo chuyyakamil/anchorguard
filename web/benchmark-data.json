@@ -1,34 +1,69 @@
 {
-  "tool": "anchorguard 0.2.0",
-  "measured_on": "2026-12-25",
-  "machine": "KVM guest, 12 vCPU, Intel Core i9-14900KF, Ubuntu 24.04",
+  "tool": "anchorguard 0.3.0",
+  "measured_on": "2026-12-26",
+  "machine": "Intel Core i9-14900KF, 32 threads, Fedora Linux 45",
   "runs_per_repo": 5,
   "totals": {
     "rs_files": 2869,
     "rs_lines": 786470,
-    "critical": 406,
-    "high": 2279,
+    "critical": 156,
+    "high": 615,
     "medium": 0,
     "low": 0,
-    "total": 2685,
-    "excluding_tests_examples": 2350,
+    "total": 771,
+    "excluding_tests_examples": 603,
     "parse_errors": 0,
-    "sum_median_ms": 5828.3,
+    "sum_median_ms": 3424.7,
     "repos": 13
   },
   "rules": {
-    "AG001": 394,
-    "AG002": 835,
-    "AG003": 673,
-    "AG004": 212,
-    "AG005": 260,
-    "AG006": 43,
-    "AG007": 179,
-    "AG008": 12,
-    "AG009": 9,
+    "AG001": 141,
+    "AG002": 63,
+    "AG003": 243,
+    "AG004": 6,
+    "AG005": 106,
+    "AG006": 61,
+    "AG007": 57,
+    "AG008": 15,
+    "AG009": 10,
     "AG010": 6,
-    "AG011": 26,
+    "AG011": 27,
     "AG012": 36
+  },
+  "previous": {
+    "tool": "anchorguard 0.2.0",
+    "total": 2685,
+    "critical": 406,
+    "high": 2279,
+    "excluding_tests_examples": 2350,
+    "rules": {
+      "AG001": 394,
+      "AG002": 835,
+      "AG003": 673,
+      "AG004": 212,
+      "AG005": 260,
+      "AG006": 43,
+      "AG007": 179,
+      "AG008": 12,
+      "AG009": 9,
+      "AG010": 6,
+      "AG011": 26,
+      "AG012": 36
+    }
+  },
+  "labelled": {
+    "source": "coral-xyz/sealevel-attacks",
+    "commit": "24555d0",
+    "insecure": 13,
+    "flagged_by_matching_rule": 9,
+    "flagged_by_any_rule": 11,
+    "safe": 22,
+    "safe_flagged": 5,
+    "previous": {
+      "flagged_by_matching_rule": 6,
+      "flagged_by_any_rule": 9,
+      "safe_flagged": 6
+    }
   },
   "triage": {
     "reviewed": 115,
@@ -39,49 +74,65 @@
       "AG001": {
         "reviewed": 29,
         "not_needed": 9,
-        "guarded": 20
+        "guarded": 20,
+        "still_reported": 9
       },
       "AG002": {
         "reviewed": 1,
-        "review": 1
+        "review": 1,
+        "still_reported": 0
       },
       "AG003": {
         "reviewed": 21,
         "not_needed": 20,
-        "review": 1
+        "review": 1,
+        "still_reported": 6
       },
       "AG004": {
         "reviewed": 1,
-        "not_needed": 1
+        "not_needed": 1,
+        "still_reported": 0
       },
       "AG005": {
         "reviewed": 9,
         "review": 2,
         "guarded": 6,
-        "not_needed": 1
+        "not_needed": 1,
+        "still_reported": 6
       },
       "AG006": {
         "reviewed": 2,
-        "review": 2
+        "review": 2,
+        "still_reported": 2
       },
       "AG007": {
         "reviewed": 45,
         "guarded": 35,
-        "not_needed": 10
+        "not_needed": 10,
+        "still_reported": 8
       },
       "AG009": {
         "reviewed": 2,
-        "guarded": 2
+        "guarded": 2,
+        "still_reported": 2
       },
       "AG011": {
         "reviewed": 3,
         "not_needed": 1,
-        "review": 2
+        "review": 2,
+        "still_reported": 3
       },
       "AG012": {
         "reviewed": 2,
-        "guarded": 2
+        "guarded": 2,
+        "still_reported": 2
       }
+    },
+    "scanned_with": "anchorguard 0.2.0",
+    "still_reported": {
+      "not_needed": 13,
+      "guarded": 19,
+      "review": 6
     }
   },
   "repos": [
@@ -91,31 +142,31 @@
       "commit_full": "bcc23b3d53cddae86db1a5aebe1d4ff758199cfc",
       "rs_files": 363,
       "rs_lines": 99780,
-      "median_ms": 753.8,
-      "min_ms": 748.0,
-      "max_ms": 760.5,
-      "critical": 209,
-      "high": 964,
+      "median_ms": 391.7,
+      "min_ms": 300.0,
+      "max_ms": 465.6,
+      "critical": 56,
+      "high": 123,
       "medium": 0,
       "low": 0,
-      "total": 1173,
-      "excluding_tests_examples": 842,
+      "total": 179,
+      "excluding_tests_examples": 19,
       "parse_errors": 0,
       "rules": {
-        "AG001": 203,
-        "AG002": 802,
-        "AG003": 92,
-        "AG004": 21,
-        "AG005": 8,
-        "AG006": 16,
-        "AG007": 5,
+        "AG001": 50,
+        "AG002": 57,
+        "AG003": 13,
+        "AG005": 4,
+        "AG006": 25,
+        "AG007": 3,
         "AG008": 6,
         "AG009": 5,
         "AG010": 2,
-        "AG011": 8,
+        "AG011": 9,
         "AG012": 5
       },
-      "note": "The framework itself. CPI wrapper structs in spl/ and generated SDKs under ts/packages are raw AccountInfo by design. Not triaged."
+      "previous_total": 1173,
+      "note": "The framework itself. CPI account structs in spl/ and generated IDL stubs under ts/packages are skipped since 0.3.0. Not triaged."
     },
     {
       "repo": "drift-labs/protocol-v2",
@@ -123,27 +174,27 @@
       "commit_full": "13e8e9b8d614f3b62e3a65a8c372c819e6529aeb",
       "rs_files": 187,
       "rs_lines": 152968,
-      "median_ms": 1031.6,
-      "min_ms": 1023.4,
-      "max_ms": 1032.2,
-      "critical": 49,
-      "high": 352,
+      "median_ms": 647.1,
+      "min_ms": 624.9,
+      "max_ms": 869.1,
+      "critical": 37,
+      "high": 187,
       "medium": 0,
       "low": 0,
-      "total": 401,
-      "excluding_tests_examples": 401,
+      "total": 224,
+      "excluding_tests_examples": 224,
       "parse_errors": 0,
       "rules": {
-        "AG001": 49,
-        "AG003": 134,
-        "AG004": 22,
-        "AG005": 83,
-        "AG007": 76,
+        "AG001": 37,
+        "AG003": 104,
+        "AG005": 15,
+        "AG007": 31,
         "AG010": 2,
         "AG011": 11,
         "AG012": 24
       },
-      "note": "8 sampled, none needed action. AG004 mistook a local validation function for a CPI."
+      "previous_total": 401,
+      "note": "8 sampled, none needed action. overflow-checks is not set, so raw arithmetic still counts."
     },
     {
       "repo": "helium/helium-program-library",
@@ -151,29 +202,30 @@
       "commit_full": "abf491d032c769bc94779b41d17cd9923527c479",
       "rs_files": 347,
       "rs_lines": 46740,
-      "median_ms": 357.9,
-      "min_ms": 357.1,
-      "max_ms": 360.3,
-      "critical": 26,
-      "high": 390,
+      "median_ms": 277.8,
+      "min_ms": 253.3,
+      "max_ms": 489.6,
+      "critical": 18,
+      "high": 119,
       "medium": 0,
       "low": 0,
-      "total": 416,
-      "excluding_tests_examples": 416,
+      "total": 137,
+      "excluding_tests_examples": 137,
       "parse_errors": 0,
       "rules": {
-        "AG001": 20,
-        "AG003": 230,
-        "AG004": 85,
-        "AG005": 27,
-        "AG006": 25,
-        "AG007": 16,
+        "AG001": 12,
+        "AG003": 71,
+        "AG004": 6,
+        "AG005": 5,
+        "AG006": 27,
+        "AG007": 3,
         "AG008": 6,
         "AG009": 2,
         "AG011": 4,
         "AG012": 1
       },
-      "note": "Not triaged. AG003 and AG004 make up most of it."
+      "previous_total": 416,
+      "note": "Not triaged. AG003 makes up most of it."
     },
     {
       "repo": "igneous-labs/S",
@@ -181,21 +233,21 @@
       "commit_full": "66de438b9e049aacc193b5795d26ac055d86d770",
       "rs_files": 468,
       "rs_lines": 44366,
-      "median_ms": 373.6,
-      "min_ms": 373.3,
-      "max_ms": 374.2,
+      "median_ms": 188.2,
+      "min_ms": 177.9,
+      "max_ms": 204.4,
       "critical": 0,
-      "high": 85,
+      "high": 1,
       "medium": 0,
       "low": 0,
-      "total": 85,
-      "excluding_tests_examples": 85,
+      "total": 1,
+      "excluding_tests_examples": 1,
       "parse_errors": 0,
       "rules": {
-        "AG003": 1,
-        "AG004": 84
+        "AG003": 1
       },
-      "note": "Native Solana programs, not Anchor. 84 of 85 hits are AG004, which assumes Anchor accounts. Not triaged."
+      "previous_total": 85,
+      "note": "Native Solana programs, not Anchor. Not triaged."
     },
     {
       "repo": "jito-foundation/jito-programs",
@@ -203,22 +255,22 @@
       "commit_full": "71221ce5cf7c798fdccbd9cf0d62792253291d3f",
       "rs_files": 25,
       "rs_lines": 7917,
-      "median_ms": 57.7,
-      "min_ms": 57.0,
-      "max_ms": 58.2,
+      "median_ms": 41.0,
+      "min_ms": 33.4,
+      "max_ms": 61.5,
       "critical": 2,
-      "high": 12,
+      "high": 2,
       "medium": 0,
       "low": 0,
-      "total": 14,
-      "excluding_tests_examples": 14,
+      "total": 4,
+      "excluding_tests_examples": 4,
       "parse_errors": 0,
       "rules": {
         "AG001": 2,
-        "AG006": 2,
-        "AG007": 10
+        "AG006": 2
       },
-      "note": "All 14 read. Authorization sits in auth() methods the scanner does not follow. Two init_if_needed uses are worth a look."
+      "previous_total": 14,
+      "note": "All 14 findings from 0.2.0 read. The auth() methods are followed since 0.3.0. Two init_if_needed uses are worth a look."
     },
     {
       "repo": "jito-foundation/restaking",
@@ -226,22 +278,22 @@
       "commit_full": "3ca67182bc6294edf996dc13508555a80bc1fbe1",
       "rs_files": 282,
       "rs_lines": 66896,
-      "median_ms": 534.5,
-      "min_ms": 531.3,
-      "max_ms": 535.8,
-      "critical": 2,
-      "high": 20,
+      "median_ms": 274.4,
+      "min_ms": 262.0,
+      "max_ms": 377.4,
+      "critical": 0,
+      "high": 3,
       "medium": 0,
       "low": 0,
-      "total": 22,
-      "excluding_tests_examples": 22,
+      "total": 3,
+      "excluding_tests_examples": 3,
       "parse_errors": 0,
       "rules": {
-        "AG001": 2,
-        "AG003": 19,
+        "AG003": 2,
         "AG009": 1
       },
-      "note": "8 sampled, none needed action. Mostly size_of casts. Not an Anchor program, so the account rules barely apply."
+      "previous_total": 22,
+      "note": "8 sampled, none needed action. Not an Anchor program, so the account rules barely apply."
     },
     {
       "repo": "Kamino-Finance/klend",
@@ -249,26 +301,27 @@
       "commit_full": "412225a7feb01dde9eca7bb282279b21228ae595",
       "rs_files": 177,
       "rs_lines": 40492,
-      "median_ms": 269.3,
-      "min_ms": 266.4,
-      "max_ms": 269.6,
-      "critical": 38,
-      "high": 61,
+      "median_ms": 157.6,
+      "min_ms": 155.7,
+      "max_ms": 184.2,
+      "critical": 9,
+      "high": 37,
       "medium": 0,
       "low": 0,
-      "total": 99,
-      "excluding_tests_examples": 99,
+      "total": 46,
+      "excluding_tests_examples": 46,
       "parse_errors": 0,
       "rules": {
-        "AG001": 38,
+        "AG001": 9,
         "AG002": 6,
-        "AG003": 21,
-        "AG005": 21,
-        "AG007": 8,
+        "AG003": 6,
+        "AG005": 14,
+        "AG007": 6,
         "AG010": 2,
         "AG012": 3
       },
-      "note": "8 sampled, none needed action. Token transfer helpers dominate AG001."
+      "previous_total": 99,
+      "note": "8 sampled, none needed action. Token transfer helpers no longer count as missing signers."
     },
     {
       "repo": "marinade-finance/liquid-staking-program",
@@ -276,23 +329,26 @@
       "commit_full": "ee498aa559e9def323ea87d8f84c2e7a3b5ccca2",
       "rs_files": 52,
       "rs_lines": 7896,
-      "median_ms": 56.0,
-      "min_ms": 55.6,
-      "max_ms": 56.9,
+      "median_ms": 35.1,
+      "min_ms": 34.1,
+      "max_ms": 55.9,
       "critical": 0,
-      "high": 22,
+      "high": 16,
       "medium": 0,
       "low": 0,
-      "total": 22,
-      "excluding_tests_examples": 22,
+      "total": 16,
+      "excluding_tests_examples": 16,
       "parse_errors": 0,
       "rules": {
-        "AG005": 1,
-        "AG007": 18,
+        "AG003": 1,
+        "AG006": 4,
+        "AG007": 7,
+        "AG009": 1,
         "AG011": 2,
         "AG012": 1
       },
-      "note": "All 22 read. Relations are declared on the authority field, not on the state field. Two realloc::zero = false uses are reported correctly."
+      "previous_total": 22,
+      "note": "All 22 findings from 0.2.0 read. Two realloc::zero = false uses are reported correctly."
     },
     {
       "repo": "metaplex-foundation/mpl-bubblegum",
@@ -300,22 +356,23 @@
       "commit_full": "5f9a94763eb2aab88d7cfdbbad326f9a24968ba0",
       "rs_files": 113,
       "rs_lines": 39257,
-      "median_ms": 345.3,
-      "min_ms": 342.9,
-      "max_ms": 345.7,
-      "critical": 28,
-      "high": 21,
+      "median_ms": 174.3,
+      "min_ms": 173.0,
+      "max_ms": 209.5,
+      "critical": 18,
+      "high": 19,
       "medium": 0,
       "low": 0,
-      "total": 49,
-      "excluding_tests_examples": 49,
+      "total": 37,
+      "excluding_tests_examples": 37,
       "parse_errors": 0,
       "rules": {
-        "AG001": 28,
-        "AG003": 2,
-        "AG005": 15,
+        "AG001": 18,
+        "AG003": 1,
+        "AG005": 14,
         "AG007": 4
       },
+      "previous_total": 49,
       "note": "Not triaged."
     },
     {
@@ -324,25 +381,26 @@
       "commit_full": "a0b0805315605651c8480d43442f68a1e56f20dd",
       "rs_files": 356,
       "rs_lines": 149299,
-      "median_ms": 1055.6,
-      "min_ms": 1048.4,
-      "max_ms": 1062.2,
-      "critical": 19,
-      "high": 286,
+      "median_ms": 704.8,
+      "min_ms": 555.8,
+      "max_ms": 761.7,
+      "critical": 5,
+      "high": 75,
       "medium": 0,
       "low": 0,
-      "total": 305,
-      "excluding_tests_examples": 301,
+      "total": 80,
+      "excluding_tests_examples": 72,
       "parse_errors": 0,
       "rules": {
-        "AG001": 19,
-        "AG002": 27,
-        "AG003": 154,
-        "AG005": 93,
-        "AG007": 10,
+        "AG001": 2,
+        "AG003": 34,
+        "AG005": 37,
+        "AG007": 2,
+        "AG008": 3,
         "AG012": 2
       },
-      "note": "8 sampled. One unchecked subtraction covered by overflow-checks, one missing CHECK comment in a mock crate."
+      "previous_total": 305,
+      "note": "8 sampled, two worth a look: a plain subtraction and a missing CHECK comment in a mock crate."
     },
     {
       "repo": "orca-so/whirlpools",
@@ -350,23 +408,23 @@
       "commit_full": "044d08286c12eff1948b78f8cb692bb9e05ebdcd",
       "rs_files": 383,
       "rs_lines": 111072,
-      "median_ms": 821.9,
-      "min_ms": 821.3,
-      "max_ms": 822.5,
-      "critical": 15,
-      "high": 45,
+      "median_ms": 412.5,
+      "min_ms": 405.5,
+      "max_ms": 417.7,
+      "critical": 5,
+      "high": 14,
       "medium": 0,
       "low": 0,
-      "total": 60,
-      "excluding_tests_examples": 60,
+      "total": 19,
+      "excluding_tests_examples": 19,
       "parse_errors": 0,
       "rules": {
-        "AG001": 15,
-        "AG003": 16,
-        "AG005": 7,
-        "AG007": 22
+        "AG001": 5,
+        "AG003": 8,
+        "AG005": 6
       },
-      "note": "8 sampled, none needed action. Relations are enforced from the neighbouring account field."
+      "previous_total": 60,
+      "note": "8 sampled, none needed action. overflow-checks is not set in the manifest."
     },
     {
       "repo": "raydium-io/raydium-cp-swap",
@@ -374,23 +432,22 @@
       "commit_full": "4de13496fb3d80a69265cc9765f497f13a877908",
       "rs_files": 48,
       "rs_lines": 8062,
-      "median_ms": 75.4,
-      "min_ms": 73.8,
-      "max_ms": 76.5,
-      "critical": 17,
-      "high": 16,
+      "median_ms": 35.4,
+      "min_ms": 34.9,
+      "max_ms": 58.7,
+      "critical": 6,
+      "high": 5,
       "medium": 0,
       "low": 0,
-      "total": 33,
-      "excluding_tests_examples": 33,
+      "total": 11,
+      "excluding_tests_examples": 11,
       "parse_errors": 0,
       "rules": {
-        "AG001": 17,
-        "AG003": 2,
-        "AG005": 5,
-        "AG007": 9
+        "AG001": 6,
+        "AG005": 5
       },
-      "note": "All 33 read. Mostly CPI helper parameters named authority or payer. Two admin-only remaining_accounts reads are worth a look."
+      "previous_total": 33,
+      "note": "All 33 findings from 0.2.0 read. Two admin-only remaining_accounts reads are worth a look."
     },
     {
       "repo": "Squads-Protocol/v4",
@@ -398,24 +455,26 @@
       "commit_full": "8c41b259aea113d2160f2581498262e32c440dba",
       "rs_files": 68,
       "rs_lines": 11725,
-      "median_ms": 95.7,
-      "min_ms": 94.2,
-      "max_ms": 96.4,
-      "critical": 1,
-      "high": 5,
+      "median_ms": 84.8,
+      "min_ms": 41.5,
+      "max_ms": 88.8,
+      "critical": 0,
+      "high": 14,
       "medium": 0,
       "low": 0,
-      "total": 6,
-      "excluding_tests_examples": 6,
+      "total": 14,
+      "excluding_tests_examples": 14,
       "parse_errors": 0,
       "rules": {
-        "AG001": 1,
         "AG003": 2,
+        "AG005": 6,
+        "AG006": 3,
         "AG007": 1,
         "AG009": 1,
         "AG011": 1
       },
-      "note": "All 6 read, no action needed. Handlers are methods on impl blocks, which the handler rules do not visit, so the low count also reflects missed coverage."
+      "previous_total": 6,
+      "note": "All 6 findings from 0.2.0 read, no action needed. 0.3.0 also scans impl-method handlers; those new findings are unread."
     }
   ]
 }

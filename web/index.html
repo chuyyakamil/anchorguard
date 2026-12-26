@@ -20,7 +20,7 @@
       <a class="brand" href="./">
         <img src="favicon.svg" alt="" width="22" height="22">
         <span>AnchorGuard</span>
-        <span class="brand-tag">0.2.0</span>
+        <span class="brand-tag">0.3.0</span>
       </a>
       <nav class="topnav" aria-label="Primary navigation">
         <a href="#corpus">Benchmark</a>
@@ -36,8 +36,9 @@
         <h1 id="hero-title">Static analysis for Anchor programs</h1>
         <p>
           Parses Rust with <code>syn</code> and checks 12 account, CPI and arithmetic patterns.
-          It has no type information, so expect findings that need a human read.
-          The <a href="#corpus">benchmark</a> shows how many.
+          It works from syntax, with no compiler type information, so expect findings that need a human read.
+          The <a href="#corpus">benchmark</a> shows how many. Code you scan here is sent to this server, scanned in
+          memory and not stored. The CLI runs locally.
         </p>
       </section>
 
@@ -92,11 +93,11 @@
 
       <section id="corpus" class="section" aria-labelledby="corpus-heading">
         <div class="section-head">
-          <h2 id="corpus-heading">Mainnet corpus benchmark</h2>
+          <h2 id="corpus-heading">Public repository benchmark</h2>
           <p>
-            13 public Solana repositories, pinned by commit: 2,869 Rust files and 786,470 lines in 5.8 seconds of
-            summed scan time. The release build reported 2,685 findings, 335 of them in tests and examples.
-            Times are the median of five full process runs on a 12 vCPU VM.
+            13 public Solana repositories, pinned by commit: 2,869 Rust files and 786,470 lines in 3.4 seconds of
+            summed scan time. Version 0.3.0 reports 771 findings, 168 of them in tests and examples. Version 0.2.0
+            reported 2,685 on the same commits. Times are the median of five full process runs.
           </p>
         </div>
         <div class="table-scroll" role="region" aria-labelledby="corpus-heading" tabindex="0">
@@ -111,7 +112,7 @@
                 <th scope="col" class="num">Critical</th>
                 <th scope="col" class="num">High</th>
                 <th scope="col">Top rules</th>
-                <th scope="col">Notes from reading the findings</th>
+                <th scope="col">Notes from reading 0.2.0 findings</th>
               </tr>
             </thead>
             <tbody id="corpus-body"><tr><td colspan="9">Loading benchmark-data.json</td></tr></tbody>
@@ -123,20 +124,22 @@
           <div class="prose">
             <h3>What the findings were worth</h3>
             <p>
-              An automated LLM review pass read 115 findings against the source (no human auditor has double-checked
-              those verdicts yet): every finding in four repositories, plus a seeded random sample of eight non-test
-              findings in each of five more. None was a confirmed exploitable bug. 65 were already guarded somewhere the
-              scanner does not look, 42 needed no guard, and 8 were worth a reviewer's time.
+              An automated LLM review pass read 115 findings from version 0.2.0 against the source (no human auditor has
+              double-checked those verdicts yet). None was a confirmed exploitable bug: 107 needed no action and 8 were
+              worth a reviewer's time. Version 0.3.0 was changed to follow the checks it had missed. It drops 75 of the
+              107 and keeps 6 of the 8.
+              The changes were designed from these verdicts, so expect a smaller drop on other code. The 0.3.0 findings
+              have not been re-read.
             </p>
-            <p>Most of the noise has three causes:</p>
-            <ul>
-              <li>AG007 misses a relation declared on the other account, such as <code>address = pool.authority</code>, or in an <code>auth()</code> method.</li>
-              <li>AG001 flags CPI helper parameters whose signature the called program checks.</li>
-              <li>AG003 flags every integer cast, including widening ones, and ignores <code>overflow-checks = true</code>.</li>
-            </ul>
             <p>
-              It also misses things. Analysis stays within one file and one function, and handlers written as
-              <code>impl</code> methods are not visited, so a low count is not a clean bill of health.
+              On the 13 insecure programs in
+              <a href="https://github.com/coral-xyz/sealevel-attacks">coral-xyz/sealevel-attacks</a>, the matching rule
+              fires on 9, up from 6. It still misses PDA sharing and duplicate accounts without <code>mut</code>.
+              The rules were changed with this set in view, so it is a regression check and not a recall estimate.
+            </p>
+            <p>
+              Checks are followed by name within one crate, macros are not expanded, and types are mostly unknown, so a
+              low count is not a clean bill of health.
             </p>
             <p>
               <a href="https://github.com/chuyyakamil/anchorguard/blob/main/BENCHMARK.md">Method and reproduction steps</a>,
@@ -153,6 +156,7 @@
                   <th scope="col" class="num">Guarded elsewhere</th>
                   <th scope="col" class="num">No guard needed</th>
                   <th scope="col" class="num">Worth review</th>
+                  <th scope="col" class="num">Still in 0.3.0</th>
                 </tr>
               </thead>
               <tbody id="triage-body"></tbody>
@@ -187,7 +191,7 @@ anchorguard rules --format json</pre>
           </div>
           <div>
             <h3>GitHub Action</h3>
-            <pre class="code-block">- uses: chuyyakamil/anchorguard@v0.2.0
+            <pre class="code-block">- uses: chuyyakamil/anchorguard@v0.3.0
   with:
     path: ./programs
     fail-on: critical
@@ -215,8 +219,8 @@ anchorguard rules --format json</pre>
           <h2 id="assistant-heading">Assistant</h2>
           <p>
             Optional. An <a href="https://github.com/cognizant-ai-labs/agentic-web">Open Agentic Web</a> chat that drives the scanner
-            above with your own model key. Messages and tool output go only to the provider you configure,
-            and applying a patch always asks first.
+            above with your own model key. Messages and tool results go to the provider you configure. Code it
+            scans also goes to this server. Applying a patch always asks first.
           </p>
         </div>
         <p id="assistant-status" role="status">Loading the assistant. The scanner above works without it.</p>

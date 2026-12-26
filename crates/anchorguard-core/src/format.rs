@@ -5,7 +5,7 @@ pub fn format_text_report(report: &ScanReport) -> String {
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "AnchorGuard v{} — scanned {} file(s) across {} rules",
+        "AnchorGuard v{} - scanned {} file(s) across {} rules",
         report.version, report.files_scanned, report.rules_evaluated
     );
 
@@ -14,6 +14,14 @@ pub fn format_text_report(report: &ScanReport) -> String {
         for err in &report.parse_errors {
             let _ = writeln!(out, "  [parse-error] {}: {}", err.file, err.message);
         }
+    }
+
+    if report.suppressed > 0 {
+        let _ = writeln!(
+            out,
+            "\nSuppressed by anchorguard:allow comments: {}",
+            report.suppressed
+        );
     }
 
     if report.findings.is_empty() {
@@ -40,7 +48,7 @@ pub fn format_text_report(report: &ScanReport) -> String {
         };
         let _ = writeln!(
             out,
-            "{}. [{}] {} ({}) — {}:{}:{}",
+            "{}. [{}] {} ({}) - {}:{}:{}",
             idx + 1,
             badge,
             f.rule_id,

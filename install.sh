@@ -1,5 +1,5 @@
 #!/bin/sh
-# AnchorGuard one-line installer — Kamil Solutions (https://anchorguard.kamilsolutions.live)
+# AnchorGuard one-line installer - Kamil Solutions (https://anchorguard.kamilsolutions.live)
 # Usage: curl -fsSL https://anchorguard.kamilsolutions.live/install.sh | sh
 set -eu
 
@@ -54,7 +54,7 @@ resolve_version() {
   api_url="https://api.github.com/repos/${REPO}/releases/latest"
   tag="$(curl -fsSL "$api_url" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
   if [ -z "$tag" ]; then
-    fail "could not determine latest release tag from ${api_url}; set ANCHORGUARD_VERSION=v0.2.0 explicitly"
+    fail "could not determine latest release tag from ${api_url}; set ANCHORGUARD_VERSION=v0.3.0 explicitly"
   fi
   printf '%s' "$tag"
 }

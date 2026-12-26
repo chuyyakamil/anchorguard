@@ -7,6 +7,7 @@ use crate::ast_utils::{
     collect_accounts_structs, collect_handlers, extract_snippet, span_range, AccountsStructInfo,
     HandlerInfo,
 };
+use crate::index::CrateIndex;
 use crate::model::Finding;
 use crate::rules::find_rule;
 use proc_macro2::Span;
@@ -19,10 +20,19 @@ pub struct AnalysisContext<'a> {
     pub accounts_structs: Vec<AccountsStructInfo>,
     pub handlers: Vec<HandlerInfo<'a>>,
     pub findings: Vec<Finding>,
+    pub index: &'a CrateIndex<'a>,
+    /// `overflow-checks = true` in the release profile: `+ - *` abort on overflow
+    pub overflow_checks: bool,
 }
 
 impl<'a> AnalysisContext<'a> {
-    pub fn new(file_path: &'a str, source: &'a str, ast: &'a File) -> Self {
+    pub fn new(
+        file_path: &'a str,
+        source: &'a str,
+        ast: &'a File,
+        index: &'a CrateIndex<'a>,
+        overflow_checks: bool,
+    ) -> Self {
         let accounts_structs = collect_accounts_structs(ast);
         let handlers = collect_handlers(ast);
         Self {
@@ -32,13 +42,23 @@ impl<'a> AnalysisContext<'a> {
             accounts_structs,
             handlers,
             findings: Vec::new(),
+            index,
+            overflow_checks,
         }
     }
 
     pub fn handlers_for_struct(&self, struct_name: &str) -> Vec<HandlerInfo<'a>> {
-        self.handlers
+        self.index.handlers_for(struct_name).to_vec()
+    }
+
+    /// Skips CPI account lists and IDL-only stubs, which hold no program logic of their own.
+    pub fn program_structs(&self) -> Vec<AccountsStructInfo> {
+        if self.index.is_stub_crate() {
+            return Vec::new();
+        }
+        self.accounts_structs
             .iter()
-            .filter(|h| h.context_struct.as_deref() == Some(struct_name))
+            .filter(|s| !self.index.is_cpi_struct(&s.name))
             .cloned()
             .collect()
     }

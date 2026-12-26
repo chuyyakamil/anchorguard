@@ -140,12 +140,12 @@ class AnchorGuardSiteActions {
           || customSource.includes("#[");
 
         if (looksLikeRust) {
-          const report = await wb.scanSourceGet(customSource, "custom.rs");
+          const report = await wb.scanCustom(customSource, "custom.rs");
           if (!report) return { ok: false, reason: "Custom source scan failed." };
           return { ok: true, report };
         }
         if (args.sampleId === "current") {
-          return wb.scanCurrent({ viaPost: false });
+          return wb.scanCurrent();
         }
         const report = await wb.scanSampleGet(args.sampleId);
         if (!report) return { ok: false, reason: `Failed to scan sample '${args.sampleId}'.` };
@@ -213,7 +213,7 @@ class AnchorGuardSiteActions {
       },
       execute: async (args) => {
         const wb = await AnchorGuardSiteActions.readyWorkbench();
-        const sampleId = args.sampleId || wb.activeSampleId;
+        const sampleId = args.sampleId || wb.editorSample()?.id;
         return wb.applyPatch({
           sampleId,
           ruleId: args.ruleId,

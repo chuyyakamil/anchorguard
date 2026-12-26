@@ -46,7 +46,7 @@ export class Workbench {
 
   bindEvents() {
     document.querySelector("#btn-scan")?.addEventListener("click", () => {
-      this.scanCurrent({ viaPost: true });
+      this.scanCurrent();
     });
     document.querySelector("#btn-diff")?.addEventListener("click", () => {
       this.setView("diff");
@@ -63,7 +63,11 @@ export class Workbench {
     this.tabSarifEl?.addEventListener("click", () => this.setView("sarif"));
 
     this.editorEl?.addEventListener("input", () => {
+      this.activeFile = this.editorSample()?.file_name ?? "pasted.rs";
+      if (this.activeFileEl) this.activeFileEl.textContent = this.activeFile;
+      if (this.scanLatencyEl) this.scanLatencyEl.textContent = "Edited since the last scan";
       this.renderGutter();
+      this.updatePatchButton();
     });
     this.editorEl?.addEventListener("scroll", () => {
       if (this.gutterEl && this.editorEl) {
@@ -145,45 +149,45 @@ export class Workbench {
     return report;
   }
 
-  async scanSourceGet(source, fileName) {
-    const t0 = performance.now();
-    const qs = new URLSearchParams({
-      source,
-      file_name: fileName || this.activeFile || "programs/src/lib.rs",
+  // Source goes in a POST body: a query string ends up in proxy and access logs.
+  postScan(source, fileName, format = "json") {
+    return fetch("./api/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source, file_name: fileName, format }),
     });
-    const res = await fetch(`./api/scan?${qs.toString()}`);
+  }
+
+  async scanCustom(source, fileName) {
+    const t0 = performance.now();
+    const res = await this.postScan(source, fileName);
     if (!res.ok) return null;
     const report = await res.json();
-    const elapsed = (performance.now() - t0).toFixed(1);
-    this.applyReport(report, elapsed);
+    this.applyReport(report, (performance.now() - t0).toFixed(1));
     return report;
   }
 
-  async scanCurrent({ viaPost = false } = {}) {
+  // The built-in patch only makes sense while the editor holds that sample.
+  editorSample() {
+    const sample = this.samples.find((s) => s.id === this.activeSampleId);
+    const code = this.editorEl ? this.editorEl.value : "";
+    return sample && (code === sample.source || code === sample.patched_source) ? sample : null;
+  }
+
+  updatePatchButton() {
+    const btn = document.querySelector("#btn-apply-patch");
+    if (btn) btn.disabled = !this.editorSample();
+  }
+
+  async scanCurrent() {
     const source = this.editorEl ? this.editorEl.value : "";
     if (!source.trim()) {
       return this.scanFailed("Editor is empty. Paste Rust source or pick a sample.");
     }
     if (this.scanLatencyEl) this.scanLatencyEl.classList.remove("scan-error");
     const t0 = performance.now();
-    let res;
-    if (viaPost) {
-      res = await fetch("./api/scan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          source,
-          file_name: this.activeFile,
-          format: "json",
-        }),
-      });
-    } else {
-      const qs = new URLSearchParams({
-        source,
-        file_name: this.activeFile,
-      });
-      res = await fetch(`./api/scan?${qs.toString()}`);
-    }
+    const res = await this.postScan(source, this.activeFile).catch(() => null);
+    if (!res) return this.scanFailed("Could not reach the scan server. Check your connection and scan again.");
     if (!res.ok) {
       return this.scanFailed(`Scan failed (HTTP ${res.status}). Check the source size and scan again.`);
     }
@@ -238,6 +242,14 @@ export class Workbench {
 
   renderSummary(report) {
     const s = report.summary;
+    if (report.parse_errors?.length) {
+      if (this.findingBadgeEl) {
+        this.findingBadgeEl.textContent = "Not scanned: parse error";
+        this.findingBadgeEl.className = "sev-pill sev-critical";
+      }
+      if (this.summaryStripEl) this.summaryStripEl.textContent = "";
+      return;
+    }
     if (this.findingBadgeEl) {
       this.findingBadgeEl.textContent = `${s.total} finding${s.total === 1 ? "" : "s"}`;
       this.findingBadgeEl.className = "sev-pill " + (
@@ -374,11 +386,21 @@ export class Workbench {
   renderDiff() {
     if (!this.viewDiffEl) return;
     this.viewDiffEl.textContent = "";
-    const sample = this.samples.find((s) => s.id === this.activeSampleId);
-    const current = this.editorEl ? this.editorEl.value : "";
-    const target = sample ? sample.patched_source : current;
+    this.updatePatchButton();
+    const sample = this.editorSample();
+    if (!sample) {
+      const none = document.createElement("div");
+      none.className = "clean-state";
+      const h = document.createElement("h3");
+      h.textContent = "No ready-made patch for this code";
+      const p = document.createElement("p");
+      p.textContent = "Full patches exist for the four samples. For your own code, use the fix shown under each finding.";
+      none.append(h, p);
+      this.viewDiffEl.append(none);
+      return;
+    }
 
-    const diffLines = computeLineDiff(current, target);
+    const diffLines = computeLineDiff(this.editorEl.value, sample.patched_source);
     const pre = document.createElement("div");
     pre.className = "diff-view";
     if (!diffLines.some((d) => d.kind !== "ctx")) {
@@ -403,17 +425,14 @@ export class Workbench {
   }
 
   async refreshSarifPreview() {
+    this.lastSarif = null;
     const source = this.editorEl ? this.editorEl.value : "";
-    const res = await fetch("./api/scan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        source,
-        file_name: this.activeFile,
-        format: "sarif",
-      }),
-    });
-    if (!res.ok) return;
+    const res = await this.postScan(source, this.activeFile, "sarif").catch(() => null);
+    if (!res?.ok) {
+      if (this.sarifOutputEl) this.sarifOutputEl.textContent = "";
+      this.scanFailed("SARIF export failed. Scan again.");
+      return;
+    }
     this.lastSarif = await res.json();
     if (this.sarifOutputEl) {
       this.sarifOutputEl.textContent = JSON.stringify(this.lastSarif, null, 2);
@@ -430,7 +449,7 @@ export class Workbench {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `anchorguard-${this.activeSampleId || "scan"}.sarif.json`;
+    a.download = `anchorguard-${this.editorSample()?.id ?? "scan"}.sarif.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -487,7 +506,7 @@ export class Workbench {
   }
 
   promptApplyBuiltInPatch() {
-    const sample = this.samples.find((s) => s.id === this.activeSampleId);
+    const sample = this.editorSample();
     if (!sample) return;
     const dialog = document.createElement("dialog");
     dialog.className = "assistant-review";
@@ -542,14 +561,17 @@ export class Workbench {
     this.highlightedLine = null;
     this.renderGutter();
     this.renderDiff();
-    const res = await this.scanCurrent({ viaPost: false });
+    const res = await this.scanCurrent();
+    const scanned = res.ok && !res.report.parse_errors?.length;
     return {
       ok: true,
       applied: true,
+      rescanned: scanned,
+      ...(scanned ? {} : { rescanError: res.reason ?? "The patched source does not parse." }),
       ruleId: ruleId || "AG001",
       summary: summary || "Patch applied to editor buffer.",
       fileName: this.activeFile,
-      remainingFindings: res?.report?.summary?.total ?? 0,
+      remainingFindings: scanned ? res.report.summary.total : null,
     };
   }
 
@@ -558,7 +580,7 @@ export class Workbench {
     return {
       ok: true,
       tool: "AnchorGuard",
-      version: "0.2.0",
+      version: "0.3.0",
       activeSampleId: this.activeSampleId,
       activeFile: this.activeFile,
       sourceLineCount: source ? source.split("\n").length : 0,

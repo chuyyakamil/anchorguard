@@ -74,6 +74,7 @@ function triageRow([rule, c]) {
     cell("td", c.guarded ?? 0, "num"),
     cell("td", c.not_needed ?? 0, "num"),
     cell("td", c.review ?? 0, "num"),
+    cell("td", c.still_reported, "num"),
   );
   return tr;
 }

@@ -4,8 +4,8 @@ use std::collections::HashSet;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{
-    Attribute, Block, Expr, Field, File, GenericArgument, Item, ItemFn, ItemStruct, Meta,
-    PathArguments, Signature, Type,
+    Attribute, Block, Expr, Field, File, GenericArgument, Item, ItemStruct, Meta, PathArguments,
+    Signature, Type,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,6 +94,9 @@ pub struct HandlerInfo<'a> {
     pub sig: &'a Signature,
     pub block: &'a Block,
     pub in_program_mod: bool,
+    /// Method in an `impl` of a `#[derive(Accounts)]` struct, where accounts are `self.x`
+    pub is_method: bool,
+    pub attrs: &'a [Attribute],
     pub param_names: HashSet<String>,
 }
 
@@ -173,7 +176,7 @@ pub fn has_check_doc_comment(attrs: &[Attribute]) -> bool {
         if let Meta::NameValue(nv) = &attr.meta {
             if let Expr::Lit(lit) = &nv.value {
                 if let syn::Lit::Str(s) = &lit.lit {
-                    if s.value().contains("CHECK:") {
+                    if s.value().contains("CHECK") {
                         return true;
                     }
                 }
@@ -320,6 +323,9 @@ fn parse_single_account_constraint(tokens: &[TokenTree], out: &mut AccountConstr
         "address" => {
             if !val_str.is_empty() {
                 out.address = Some(val_str);
+                collect_idents_from_tokens(val_stream, &mut |id| {
+                    out.constraint_idents.insert(id.to_string());
+                });
             }
         }
         "realloc" => {
@@ -395,7 +401,7 @@ pub fn classify_account_type(ty: &Type) -> (AccountWrapperKind, Option<String>) 
     (kind, inner_type)
 }
 
-fn extract_last_type_generic(args: &PathArguments) -> Option<String> {
+pub(crate) fn extract_last_type_generic(args: &PathArguments) -> Option<String> {
     let PathArguments::AngleBracketed(ab) = args else {
         return None;
     };
@@ -469,7 +475,58 @@ fn extract_account_field(f: &Field) -> AccountFieldInfo {
 pub fn collect_handlers(file: &File) -> Vec<HandlerInfo<'_>> {
     let mut handlers = Vec::new();
     collect_handlers_in_items(&file.items, false, &mut handlers);
+    let accounts: HashSet<String> = collect_accounts_structs(file)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
+    collect_impl_methods(&file.items, &accounts, &mut handlers);
     handlers
+}
+
+fn collect_impl_methods<'a>(
+    items: &'a [Item],
+    accounts: &HashSet<String>,
+    out: &mut Vec<HandlerInfo<'a>>,
+) {
+    for item in items {
+        match item {
+            Item::Impl(imp) if imp.trait_.is_none() && !is_cfg_test(&imp.attrs) => {
+                let Type::Path(tp) = &*imp.self_ty else {
+                    continue;
+                };
+                let Some(name) = tp.path.segments.last().map(|s| s.ident.to_string()) else {
+                    continue;
+                };
+                for it in &imp.items {
+                    let syn::ImplItem::Fn(f) = it else { continue };
+                    if is_cfg_test(&f.attrs) {
+                        continue;
+                    }
+                    // `impl Foo { fn handler(ctx: Context<Foo>) }` is a plain handler
+                    if let Some(ctx_struct) = extract_context_struct(&f.sig) {
+                        out.push(make_handler(
+                            &f.sig,
+                            &f.block,
+                            &f.attrs,
+                            Some(ctx_struct),
+                            false,
+                        ));
+                    } else if accounts.contains(&name) && f.sig.receiver().is_some() {
+                        let mut h =
+                            make_handler(&f.sig, &f.block, &f.attrs, Some(name.clone()), false);
+                        h.is_method = true;
+                        out.push(h);
+                    }
+                }
+            }
+            Item::Mod(m) if !is_cfg_test(&m.attrs) => {
+                if let Some((_, sub_items)) = &m.content {
+                    collect_impl_methods(sub_items, accounts, out);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 fn collect_handlers_in_items<'a>(
@@ -482,7 +539,13 @@ fn collect_handlers_in_items<'a>(
             Item::Fn(func) if !is_cfg_test(&func.attrs) => {
                 let ctx_struct = extract_context_struct(&func.sig);
                 if in_program_mod || ctx_struct.is_some() || has_account_info_param(&func.sig) {
-                    out.push(make_handler(func, ctx_struct, in_program_mod));
+                    out.push(make_handler(
+                        &func.sig,
+                        &func.block,
+                        &func.attrs,
+                        ctx_struct,
+                        in_program_mod,
+                    ));
                 }
             }
             Item::Mod(m) if !is_cfg_test(&m.attrs) => {
@@ -497,22 +560,26 @@ fn collect_handlers_in_items<'a>(
 }
 
 fn make_handler<'a>(
-    func: &'a ItemFn,
+    sig: &'a Signature,
+    block: &'a Block,
+    attrs: &'a [Attribute],
     context_struct: Option<String>,
     in_program_mod: bool,
 ) -> HandlerInfo<'a> {
     let mut param_names = HashSet::new();
-    for input in &func.sig.inputs {
+    for input in &sig.inputs {
         if let syn::FnArg::Typed(pt) = input {
             collect_pat_idents(&pt.pat, &mut param_names);
         }
     }
     HandlerInfo {
-        name: func.sig.ident.to_string(),
+        name: sig.ident.to_string(),
         context_struct,
-        sig: &func.sig,
-        block: &func.block,
+        sig,
+        block,
         in_program_mod,
+        is_method: false,
+        attrs,
         param_names,
     }
 }
@@ -579,13 +646,25 @@ pub fn block_checks_account_property(block: &Block, account_name: &str, property
     struct PropChecker<'a> {
         account: &'a str,
         property: &'a str,
+        shadowed: bool,
         found: bool,
+    }
+
+    impl PropChecker<'_> {
+        // After `let token = Token::unpack(&ctx.accounts.token.data)?`, a bare `token.owner`
+        // is a field of the decoded data and says nothing about the account.
+        fn is_account(&self, base: &Expr) -> bool {
+            if self.shadowed && matches!(base, Expr::Path(_)) {
+                return false;
+            }
+            expr_mentions_ident(base, self.account)
+        }
     }
 
     impl<'ast, 'a> Visit<'ast> for PropChecker<'a> {
         fn visit_expr_field(&mut self, node: &'ast syn::ExprField) {
             if let syn::Member::Named(ident) = &node.member {
-                if ident == self.property && expr_mentions_ident(&node.base, self.account) {
+                if ident == self.property && self.is_account(&node.base) {
                     self.found = true;
                 }
             }
@@ -593,7 +672,7 @@ pub fn block_checks_account_property(block: &Block, account_name: &str, property
         }
 
         fn visit_expr_method_call(&mut self, node: &'ast syn::ExprMethodCall) {
-            if node.method == self.property && expr_mentions_ident(&node.receiver, self.account) {
+            if node.method == self.property && self.is_account(&node.receiver) {
                 self.found = true;
             }
             visit::visit_expr_method_call(self, node);
@@ -620,10 +699,123 @@ pub fn block_checks_account_property(block: &Block, account_name: &str, property
     let mut checker = PropChecker {
         account: account_name,
         property,
+        shadowed: decodes_into(block, account_name),
         found: false,
     };
     checker.visit_block(block);
     checker.found
+}
+
+const DECODERS: &[&str] = &["unpack", "try_from_slice", "deserialize", "try_deserialize"];
+
+fn decodes_into(block: &Block, name: &str) -> bool {
+    struct Locals<'a>(&'a str, bool);
+    impl<'ast> Visit<'ast> for Locals<'_> {
+        fn visit_local(&mut self, local: &'ast syn::Local) {
+            let mut names = HashSet::new();
+            collect_pat_idents(&local.pat, &mut names);
+            if let (true, Some(init)) = (names.contains(self.0), &local.init) {
+                self.1 |= DECODERS.iter().any(|d| expr_mentions_ident(&init.expr, d));
+            }
+            visit::visit_local(self, local);
+        }
+    }
+    let mut locals = Locals(name, false);
+    locals.visit_block(block);
+    locals.1
+}
+
+/// `acc.key() == X`, `X != acc.key` or `require_keys_eq!(acc.key(), X)`.
+pub fn block_checks_account_key(block: &Block, account_name: &str) -> bool {
+    struct KeyCheck {
+        needle: String,
+        found: bool,
+    }
+    impl<'ast> Visit<'ast> for KeyCheck {
+        fn visit_expr_binary(&mut self, node: &'ast syn::ExprBinary) {
+            if matches!(node.op, syn::BinOp::Eq(_) | syn::BinOp::Ne(_)) {
+                self.found |= squash(node.to_token_stream()).contains(&self.needle);
+            }
+            visit::visit_expr_binary(self, node);
+        }
+        fn visit_macro(&mut self, mac: &'ast syn::Macro) {
+            let name = mac.path.segments.last().map(|s| s.ident.to_string());
+            if matches!(
+                name.as_deref(),
+                Some("require" | "require_eq" | "require_keys_eq" | "assert_eq")
+            ) {
+                self.found |= squash(mac.tokens.clone()).contains(&self.needle);
+            }
+            visit::visit_macro(self, mac);
+        }
+    }
+    let mut check = KeyCheck {
+        needle: format!(".{account_name}.key"),
+        found: false,
+    };
+    check.visit_block(block);
+    check.found
+}
+
+/// `T::try_from_slice(&ctx.accounts.acc.data...)` in a block that never looks at a
+/// discriminator: any account of the program with a compatible layout decodes.
+pub fn block_decodes_untagged(block: &Block, account_name: &str) -> bool {
+    struct Decode<'a>(&'a str, bool);
+    impl<'ast> Visit<'ast> for Decode<'_> {
+        fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
+            if expr_mentions_ident(&node.func, "try_from_slice")
+                && node.args.iter().any(|a| expr_mentions_ident(a, self.0))
+            {
+                self.1 = true;
+            }
+            visit::visit_expr_call(self, node);
+        }
+    }
+    let mut decode = Decode(account_name, false);
+    decode.visit_block(block);
+    let mut tagged = false;
+    collect_idents_from_tokens(block.to_token_stream(), &mut |id| {
+        tagged |= id.to_ascii_lowercase().contains("discrimina");
+    });
+    decode.1 && !tagged
+}
+
+/// The account is handed to another program without PDA seeds, so the runtime and that
+/// program check its signature.
+pub fn block_forwards_to_cpi(block: &Block, account_name: &str) -> bool {
+    struct Forward<'a>(&'a str, bool);
+    impl<'ast> Visit<'ast> for Forward<'_> {
+        fn visit_expr_call(&mut self, node: &'ast syn::ExprCall) {
+            let callee = squash(node.func.to_token_stream());
+            if [
+                "invoke",
+                "invoke_signed",
+                "CpiContext::new",
+                "CpiContext::new_with_signer",
+            ]
+            .iter()
+            .any(|c| callee.ends_with(c))
+            {
+                self.1 |= node.args.iter().any(|a| expr_mentions_ident(a, self.0));
+            }
+            visit::visit_expr_call(self, node);
+        }
+        // `let accounts = Transfer { authority: ctx.accounts.authority.to_account_info() }`
+        fn visit_expr_struct(&mut self, node: &'ast syn::ExprStruct) {
+            for f in &node.fields {
+                let value = squash(f.expr.to_token_stream());
+                self.1 |= value.contains("to_account_info") && expr_mentions_ident(&f.expr, self.0);
+            }
+            visit::visit_expr_struct(self, node);
+        }
+    }
+    let mut fwd = Forward(account_name, false);
+    fwd.visit_block(block);
+    fwd.1
+}
+
+fn squash(tokens: TokenStream) -> String {
+    tokens.to_string().split_whitespace().collect()
 }
 
 pub fn expr_mentions_ident(expr: &Expr, target: &str) -> bool {
@@ -720,6 +912,9 @@ pub fn extract_account_name(expr: &Expr) -> Option<String> {
                             return Some(member.to_string());
                         }
                     }
+                }
+                if matches!(&*f.base, Expr::Path(p) if p.path.is_ident("self")) {
+                    return Some(member.to_string());
                 }
                 // `vault.token` -> fallback to base if it's a nested account access
                 return extract_account_name(&f.base).or_else(|| Some(member.to_string()));

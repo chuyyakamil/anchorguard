@@ -6,7 +6,7 @@ import { ChatFollow } from "./chat-follow.js";
 import "./js/benchmark.js";
 
 export class AssistantMount {
-  static GREETING = "I'm AnchorGuard's security assistant. Ask me to scan the current Solana/Anchor program, inspect rules AG001–AG012, load one of the 4 vulnerable samples, or prepare a defensive Anchor 0.30+ patch.";
+  static GREETING = "I'm AnchorGuard's security assistant. Ask me to scan the current Solana/Anchor program, inspect rules AG001-AG012, load one of the 4 vulnerable samples, or prepare a defensive Anchor 0.30+ patch.";
 
   static DIALOGS = {
     apply_security_patch: {

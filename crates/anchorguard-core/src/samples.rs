@@ -187,19 +187,33 @@ pub enum DistError {
 
 declare_id!("Dist111111111111111111111111111111111111111");
 
+// Placeholder. Use the program ID of your oracle.
+pub const ORACLE_PROGRAM_ID: Pubkey = pubkey!("7agCjD9to2f1NGvpGRHGq19H5LM8GDm23sn3xtpXeDYN");
+
 #[program]
 pub mod reward_distributor {
     use super::*;
 
-    pub fn batch_credit(ctx: Context<BatchCredit>, reward_lamports: u64) -> Result<()> {
-        let byte = u8::try_from(reward_lamports & 0xff).map_err(|_| DistError::MathOverflow)?;
+    pub fn batch_credit<'info>(
+        ctx: Context<'_, '_, 'info, 'info, BatchCredit<'info>>,
+        reward_lamports: u64,
+    ) -> Result<()> {
+        let mut seen: Vec<Pubkey> = Vec::new();
         for acc in ctx.remaining_accounts.iter() {
-            require_keys_eq!(*acc.owner, crate::ID, DistError::InvalidOwner);
-            let (expected_pda, _) =
-                Pubkey::find_program_address(&[b"recipient", acc.key.as_ref()], ctx.program_id);
+            // Checks the owner and the discriminator.
+            let mut recipient: Account<RecipientState> = Account::try_from(acc)?;
+            let (expected_pda, _) = Pubkey::find_program_address(
+                &[b"recipient", recipient.wallet.as_ref()],
+                ctx.program_id,
+            );
             require_keys_eq!(acc.key(), expected_pda, DistError::InvalidPda);
-            let mut data = acc.try_borrow_mut_data()?;
-            data[0] = byte;
+            require!(!seen.contains(acc.key), DistError::DuplicateRecipient);
+            seen.push(acc.key());
+            recipient.pending = recipient
+                .pending
+                .checked_add(reward_lamports)
+                .ok_or(DistError::MathOverflow)?;
+            recipient.exit(ctx.program_id)?;
         }
         Ok(())
     }
@@ -237,12 +251,18 @@ pub struct PoolState {
     pub total_distributed: u64,
 }
 
+#[account]
+pub struct RecipientState {
+    pub wallet: Pubkey,
+    pub pending: u64,
+}
+
 #[error_code]
 pub enum DistError {
     #[msg("Math overflow")]
     MathOverflow,
-    #[msg("Invalid account owner")]
-    InvalidOwner,
+    #[msg("Recipient listed twice")]
+    DuplicateRecipient,
     #[msg("Invalid PDA")]
     InvalidPda,
 }

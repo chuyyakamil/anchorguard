@@ -1,6 +1,6 @@
 use crate::ast_utils::{
-    collect_idents_from_tokens, expr_mentions_ident, extract_account_name, span_range,
-    AccountWrapperKind, AccountsStructInfo,
+    collect_idents_from_tokens, expr_mentions_ident, extract_account_name,
+    is_privileged_authority_name, span_range, AccountWrapperKind, AccountsStructInfo,
 };
 use crate::detectors::AnalysisContext;
 use quote::ToTokens;
@@ -208,7 +208,8 @@ fn extract_instruction_program_account(
         Expr::Call(ec) => {
             if let Expr::Path(ep) = &*ec.func {
                 let joined = path_tail_two(&ep.path);
-                if joined.starts_with("Instruction::") {
+                // `spl_token::instruction::transfer(program_id, ...)` takes the program first
+                if joined.starts_with("Instruction::") || joined.starts_with("instruction::") {
                     if let Some(first) = ec.args.first() {
                         collect_idents_from_tokens(first.to_token_stream(), &mut |tok| {
                             if raw_unvalidated.contains_key(tok) {
@@ -221,6 +222,9 @@ fn extract_instruction_program_account(
         }
         Expr::Reference(r) => {
             return extract_instruction_program_account(&r.expr, raw_unvalidated);
+        }
+        Expr::Try(t) => {
+            return extract_instruction_program_account(&t.expr, raw_unvalidated);
         }
         _ => {}
     }
@@ -246,7 +250,7 @@ pub fn detect_missing_reload_after_cpi(ctx: &mut AnalysisContext<'_>) {
             .and_then(|name| ctx.find_struct(name))
             .cloned();
 
-        let mut state = ReloadFlowState::new(acc_struct.as_ref());
+        let mut state = ReloadFlowState::new(acc_struct.as_ref(), &handler.param_names);
         analyze_block_for_stale_reads(handler.block, &mut state);
         for (span, msg, hint) in state.findings {
             ctx.push_finding("AG004", span, msg, hint);
@@ -264,21 +268,24 @@ struct ReloadFlowState {
     non_data_fields: HashSet<String>,
     /// Currently stale accounts after a CPI -> (cpi_line, cpi_call_name)
     stale: HashMap<String, (usize, String)>,
+    /// Locals known to hold a `CpiContext`
+    cpi_contexts: HashSet<String>,
     findings: Vec<(proc_macro2::Span, String, String)>,
 }
 
 impl ReloadFlowState {
-    fn new(acc_struct: Option<&AccountsStructInfo>) -> Self {
-        let mut non_data_fields = HashSet::new();
+    fn new(acc_struct: Option<&AccountsStructInfo>, params: &HashSet<String>) -> Self {
+        // `Schedule { rate: args.rate }` reads an instruction argument
+        let mut non_data_fields = params.clone();
         if let Some(st) = acc_struct {
             for f in &st.fields {
+                // `Account` and `InterfaceAccount` hold a copy made before the handler ran
                 if matches!(
                     f.wrapper,
-                    AccountWrapperKind::Signer
-                        | AccountWrapperKind::Program
-                        | AccountWrapperKind::Interface
-                        | AccountWrapperKind::Sysvar
+                    AccountWrapperKind::Account | AccountWrapperKind::InterfaceAccount
                 ) {
+                    non_data_fields.remove(&f.name);
+                } else {
                     non_data_fields.insert(f.name.clone());
                 }
             }
@@ -288,6 +295,7 @@ impl ReloadFlowState {
             cpi_bindings: HashMap::new(),
             non_data_fields,
             stale: HashMap::new(),
+            cpi_contexts: HashSet::new(),
             findings: Vec::new(),
         }
     }
@@ -332,6 +340,9 @@ fn analyze_stmt(stmt: &Stmt, state: &mut ReloadFlowState) {
                 if let Pat::Ident(pi) = &local.pat {
                     let var = pi.ident.to_string();
                     if let Some(accounts_set) = extract_cpi_accounts_from_expr(&init.expr, state) {
+                        if expr_mentions_ident(&init.expr, "CpiContext") {
+                            state.cpi_contexts.insert(var.clone());
+                        }
                         state.cpi_bindings.insert(var.clone(), accounts_set);
                     } else if let Some(acc) = extract_ctx_account_alias(&init.expr) {
                         state.aliases.insert(var, acc);
@@ -415,6 +426,12 @@ fn extract_cpi_accounts_from_expr(expr: &Expr, state: &ReloadFlowState) -> Optio
             // Transfer { from: ..., to: ..., authority: ... } or MintTo / Burn / TransferChecked
             let mut touched = HashSet::new();
             for field in &es.fields {
+                // A CPI signs with its authority and leaves that account's data alone
+                if let syn::Member::Named(id) = &field.member {
+                    if is_privileged_authority_name(&id.to_string()) {
+                        continue;
+                    }
+                }
                 if let Some(name) = extract_account_name(&field.expr) {
                     let canonical = state.resolve_alias(&name);
                     if !state.non_data_fields.contains(&canonical) {
@@ -515,11 +532,11 @@ fn detect_cpi_invocation(
 
     for arg in &call.args {
         if let Some(inline_set) = extract_cpi_accounts_from_expr(arg, state) {
-            has_cpi_ctx_arg = true;
+            has_cpi_ctx_arg |= expr_mentions_ident(arg, "CpiContext");
             touched.extend(inline_set);
         } else if let Some(var) = extract_account_name(arg) {
             if let Some(bound) = state.cpi_bindings.get(&var) {
-                has_cpi_ctx_arg = true;
+                has_cpi_ctx_arg |= state.cpi_contexts.contains(&var);
                 touched.extend(bound.iter().cloned());
             } else if matches!(last.as_str(), "invoke" | "invoke_signed") {
                 let canonical = state.resolve_alias(&var);
@@ -640,6 +657,9 @@ fn extract_direct_account_receiver(expr: &Expr) -> Option<String> {
                             return Some(member.to_string());
                         }
                     }
+                }
+                if matches!(&*f.base, Expr::Path(p) if p.path.is_ident("self")) {
+                    return Some(member.to_string());
                 }
             }
             None

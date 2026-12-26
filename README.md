@@ -2,7 +2,7 @@
 
 AnchorGuard is a static analyzer for Solana programs written with Anchor. It parses Rust with `syn`, checks 12 account, CPI and arithmetic patterns, and reports each match with file, line, column and a suggested fix. Output is text, JSON or SARIF 2.1.0.
 
-It has no type information and does not follow calls between functions, so it is a first pass before review and not a replacement for an audit. On mature mainnet code most findings need no action. The numbers are below.
+It works from syntax, with no compiler type information, so it is a first pass before review and not a replacement for an audit. On mature mainnet code expect findings that need no action. The numbers are below.
 
 Try it in the browser at [anchorguard.kamilsolutions.live](https://anchorguard.kamilsolutions.live).
 
@@ -12,7 +12,7 @@ Try it in the browser at [anchorguard.kamilsolutions.live](https://anchorguard.k
 curl -fsSL https://anchorguard.kamilsolutions.live/install.sh | sh
 ```
 
-The script downloads a static Linux x86_64 release binary and checks it against the published SHA-256 sums. On macOS or other targets, build from source:
+The script downloads a release binary for Linux or macOS (x86_64 or arm64) and checks it against the published SHA-256 sums. On other targets, build from source:
 
 ```sh
 cargo install --git https://github.com/chuyyakamil/anchorguard anchorguard-cli
@@ -27,7 +27,14 @@ anchorguard scan ./programs --format sarif --fail-on critical > anchorguard.sari
 anchorguard rules
 ```
 
-`scan` exits 0 when no finding reaches the `--fail-on` severity, 1 when one does, and 2 on an error. On an existing codebase, start with `--fail-on critical`: `high` includes AG003, which flags every raw integer cast.
+`scan` exits 0 when no finding reaches the `--fail-on` severity, 1 when one does, and 2 on an error. On an existing codebase, start with `--fail-on critical`: `high` includes AG003, which flags raw arithmetic and narrowing casts.
+
+To accept a finding, put a comment on the line above it. The report counts what was suppressed:
+
+```rust
+// anchorguard:allow(AG001) the relayer pays, the user signs off-chain
+pub authority: UncheckedAccount<'info>,
+```
 
 ### GitHub Action
 
@@ -38,7 +45,7 @@ permissions:
 
 steps:
   - uses: actions/checkout@v4
-  - uses: chuyyakamil/anchorguard@v0.2.0
+  - uses: chuyyakamil/anchorguard@v0.3.0
     with:
       path: ./programs
       fail-on: critical
@@ -63,8 +70,8 @@ A complete workflow is in [`.github/workflows/anchorguard-example.yml`](.github/
 | Rule | Severity | CWE | Reports |
 | :--- | :--- | :--- | :--- |
 | AG001 | critical | CWE-285 | An authority, admin or owner account typed as raw `AccountInfo` or `UncheckedAccount`, with no `Signer`, `#[account(signer)]` or `is_signer` check |
-| AG002 | high | CWE-863 | A raw account with no `owner` or `address` constraint, no owner check in the handler and no `/// CHECK:` comment |
-| AG003 | high | CWE-190 | Raw `+ - * /` or an `as` integer cast inside a handler |
+| AG002 | high | CWE-863 | A raw account with no `owner` or `address` constraint, no owner check in the handler and no `/// CHECK:` comment, or raw data decoded without a discriminator check |
+| AG003 | high | CWE-190 | Raw `+ - *` without `overflow-checks`, division by a variable, or an `as` cast that can lose data |
 | AG004 | high | CWE-662 | An account field read after a CPI without `.reload()` |
 | AG005 | high | CWE-20 | `ctx.remaining_accounts` used without an owner, key or discriminator check |
 | AG006 | high | CWE-345 | `create_program_address`, `seeds` without `bump`, or `init_if_needed` without a guard |
@@ -79,34 +86,36 @@ A complete workflow is in [`.github/workflows/anchorguard-example.yml`](.github/
 
 ## Benchmark
 
-13 public repositories at pinned commits, 12 vCPU VM, median of 5 runs:
+13 public repositories at pinned commits, i9-14900KF, median of 5 runs:
 
 | Repository | Commit | .rs files | Lines | ms | Critical | High |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| coral-xyz/anchor | `bcc23b3` | 363 | 99,780 | 754 | 209 | 964 |
-| drift-labs/protocol-v2 | `13e8e9b` | 187 | 152,968 | 1,032 | 49 | 352 |
-| helium/helium-program-library | `abf491d` | 347 | 46,740 | 358 | 26 | 390 |
-| igneous-labs/S | `66de438` | 468 | 44,366 | 374 | 0 | 85 |
-| jito-foundation/jito-programs | `71221ce` | 25 | 7,917 | 58 | 2 | 12 |
-| jito-foundation/restaking | `3ca6718` | 282 | 66,896 | 534 | 2 | 20 |
-| Kamino-Finance/klend | `412225a` | 177 | 40,492 | 269 | 38 | 61 |
-| marinade-finance/liquid-staking-program | `ee498aa` | 52 | 7,896 | 56 | 0 | 22 |
-| metaplex-foundation/mpl-bubblegum | `5f9a947` | 113 | 39,257 | 345 | 28 | 21 |
-| mrgnlabs/marginfi-v2 | `a0b0805` | 356 | 149,299 | 1,056 | 19 | 286 |
-| orca-so/whirlpools | `044d082` | 383 | 111,072 | 822 | 15 | 45 |
-| raydium-io/raydium-cp-swap | `4de1349` | 48 | 8,062 | 75 | 17 | 16 |
-| Squads-Protocol/v4 | `8c41b25` | 68 | 11,725 | 96 | 1 | 5 |
-| **Total** | | 2,869 | 786,470 | 5,828 | 406 | 2,279 |
+| coral-xyz/anchor | `bcc23b3` | 363 | 99,780 | 392 | 56 | 123 |
+| drift-labs/protocol-v2 | `13e8e9b` | 187 | 152,968 | 647 | 37 | 187 |
+| helium/helium-program-library | `abf491d` | 347 | 46,740 | 278 | 18 | 119 |
+| igneous-labs/S | `66de438` | 468 | 44,366 | 188 | 0 | 1 |
+| jito-foundation/jito-programs | `71221ce` | 25 | 7,917 | 41 | 2 | 2 |
+| jito-foundation/restaking | `3ca6718` | 282 | 66,896 | 274 | 0 | 3 |
+| Kamino-Finance/klend | `412225a` | 177 | 40,492 | 158 | 9 | 37 |
+| marinade-finance/liquid-staking-program | `ee498aa` | 52 | 7,896 | 35 | 0 | 16 |
+| metaplex-foundation/mpl-bubblegum | `5f9a947` | 113 | 39,257 | 174 | 18 | 19 |
+| mrgnlabs/marginfi-v2 | `a0b0805` | 356 | 149,299 | 705 | 5 | 75 |
+| orca-so/whirlpools | `044d082` | 383 | 111,072 | 413 | 5 | 14 |
+| raydium-io/raydium-cp-swap | `4de1349` | 48 | 8,062 | 35 | 6 | 5 |
+| Squads-Protocol/v4 | `8c41b25` | 68 | 11,725 | 85 | 0 | 14 |
+| **Total** | | 2,869 | 786,470 | 3,425 | 156 | 615 |
 
-An automated LLM review pass read 115 findings against the source (no human auditor has verified those verdicts yet): 65 were guarded somewhere the scanner does not look, 42 needed no guard, 8 were worth a reviewer's time, and none was a confirmed exploitable bug. [BENCHMARK.md](BENCHMARK.md) has the method, the reasons and the steps to reproduce.
+Version 0.2.0 reported 2,685 findings on the same commits. An automated LLM review read 115 of them against the source (no human auditor has verified those verdicts yet): 107 needed no action and none was a confirmed exploitable bug. 0.3.0 drops 75 of those 107 and keeps 6 of the 8 worth a reviewer's time.
+
+On the 13 insecure programs in coral-xyz/sealevel-attacks, the matching rule fires on 9 (6 in 0.2.0). [BENCHMARK.md](BENCHMARK.md) has the method, the known misses and the steps to reproduce.
 
 ## Limits
 
-- One file and one function at a time. A check in a helper, an `access_control` method or another module is not seen.
-- Handlers written as `impl` methods are not visited, so programs in that style get fewer findings than they should.
-- Macros are not expanded. Types are not resolved. `overflow-checks` in Cargo.toml is not read.
+- Checks are followed by name within one crate: helper functions, `#[access_control]` and `impl` methods. Other crates are not read.
+- Macros are not expanded. Types are known only for parameters and annotated locals.
+- PDA sharing and duplicate accounts without `mut` are not detected.
 - `#[cfg(test)]` modules are skipped, but `tests/` and `examples/` directories are not. Pass `./programs` to leave them out.
-- A `.rs` file that is not valid UTF-8 stops the scan with an error.
+- A `.rs` file that does not parse or is not UTF-8 is listed under `parse_errors` and the scan goes on.
 - Native Solana programs parse fine, but the account rules assume Anchor.
 
 Out of scope: proving a program safe, economic or oracle design, bytecode, and automatic fixes to your files.

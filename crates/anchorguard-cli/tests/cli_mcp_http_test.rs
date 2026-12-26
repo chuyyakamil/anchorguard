@@ -378,6 +378,19 @@ async fn http_api_scan_rules_samples_and_mcp() {
     let report = body_to_json(scan_get).await;
     assert!(report["summary"]["critical"].as_u64().unwrap() >= 2);
 
+    // Source in a query string would land in access logs.
+    let source_get = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/scan?source=fn%20main()%20%7B%7D")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(source_get.status(), StatusCode::BAD_REQUEST);
+
     // POST /api/scan SARIF 2.1.0
     let scan_post = app
         .clone()

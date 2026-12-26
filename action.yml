@@ -23,7 +23,7 @@ inputs:
     required: false
     default: "true"
   version:
-    description: "AnchorGuard release tag to install (e.g. v0.2.0, latest, or source to build locally)"
+    description: "AnchorGuard release tag to install (e.g. v0.3.0, latest, or source to build locally)"
     required: false
     default: "latest"
   repository:

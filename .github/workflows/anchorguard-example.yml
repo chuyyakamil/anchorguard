@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run AnchorGuard (AG001-AG012) & Upload SARIF 2.1.0
-        uses: chuyyakamil/anchorguard@v0.2.0
+        uses: chuyyakamil/anchorguard@v0.3.0
         with:
           path: ./programs
           fail-on: high

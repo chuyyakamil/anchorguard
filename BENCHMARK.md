@@ -1,13 +1,13 @@
 # AnchorGuard benchmark
 
-AnchorGuard 0.2.0 scanned 13 public Solana repositories at pinned commits: 2,869 Rust files, 786,470 lines, 2,685 findings, no parse errors. Scan times add up to 5.8 seconds.
+AnchorGuard 0.3.0 scanned 13 public Solana repositories at pinned commits: 2,869 Rust files, 786,470 lines, 771 findings, no parse errors. Scan times add up to 3.4 seconds. Version 0.2.0 reported 2,685 findings on the same commits.
 
-115 of those findings were then read against the source. None was a confirmed exploitable bug, and 8 were worth a reviewer's time. The scanner is noisy on mature code, and the reasons are listed below.
+On [coral-xyz/sealevel-attacks](https://github.com/coral-xyz/sealevel-attacks), a set of small programs with one known bug each, the matching rule fires on 9 of 13 insecure variants (6 in 0.2.0).
 
 ## Method
 
-- Binary: static musl release build, `cargo build --release -p anchorguard-cli --target x86_64-unknown-linux-musl`. The shipped `v0.2.0` release binary (7.8 MiB, symbols stripped and source paths remapped with `--remap-path-prefix`) has SHA-256 `9dd56ecfd063563e38113a766c37694779e0a3e84e91decf8e3b4f6401314575` (tarball `882f7cf3b84bc1794eb4f85d21b82f1d8c7d3f05f5a687287ddf9d46ec97aceb`).
-- Machine: KVM guest, 12 vCPU, Intel Core i9-14900KF, Ubuntu 24.04.
+- Binary: `cargo build --release -p anchorguard-cli`, x86_64 glibc.
+- Machine: Intel Core i9-14900KF, 32 threads, Fedora Linux 45. The 0.2.0 binary takes 2.8 seconds in total on this machine, so 0.3.0 is about 20% slower: it indexes each crate before running the rules.
 - Each repository is a shallow clone, scanned from its root with `anchorguard scan <repo> --format json`.
 - Time is wall clock for the whole process, median of 5 runs, warm page cache.
 - `target`, `.git`, `node_modules` and `.anchor` are skipped. Tests and examples are scanned and counted. The "Non-test" column leaves out paths containing `test`, `tests`, `example`, `examples`, `benches`, `fuzz`, `mock`, `mocks` or `fixtures`.
@@ -15,49 +15,85 @@ AnchorGuard 0.2.0 scanned 13 public Solana repositories at pinned commits: 2,869
 
 ## Results
 
-| Repository | Commit | .rs files | Lines | ms | Critical | High | Non-test | Top rules |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| [coral-xyz/anchor](https://github.com/coral-xyz/anchor) | `bcc23b3` | 363 | 99,780 | 754 | 209 | 964 | 842 | AG002 802, AG001 203, AG003 92 |
-| [drift-labs/protocol-v2](https://github.com/drift-labs/protocol-v2) | `13e8e9b` | 187 | 152,968 | 1,032 | 49 | 352 | 401 | AG003 134, AG005 83, AG007 76 |
-| [helium/helium-program-library](https://github.com/helium/helium-program-library) | `abf491d` | 347 | 46,740 | 358 | 26 | 390 | 416 | AG003 230, AG004 85, AG005 27 |
-| [igneous-labs/S](https://github.com/igneous-labs/S) | `66de438` | 468 | 44,366 | 374 | 0 | 85 | 85 | AG004 84, AG003 1 |
-| [jito-foundation/jito-programs](https://github.com/jito-foundation/jito-programs) | `71221ce` | 25 | 7,917 | 58 | 2 | 12 | 14 | AG007 10, AG001 2, AG006 2 |
-| [jito-foundation/restaking](https://github.com/jito-foundation/restaking) | `3ca6718` | 282 | 66,896 | 534 | 2 | 20 | 22 | AG003 19, AG001 2, AG009 1 |
-| [Kamino-Finance/klend](https://github.com/Kamino-Finance/klend) | `412225a` | 177 | 40,492 | 269 | 38 | 61 | 99 | AG001 38, AG003 21, AG005 21 |
-| [marinade-finance/liquid-staking-program](https://github.com/marinade-finance/liquid-staking-program) | `ee498aa` | 52 | 7,896 | 56 | 0 | 22 | 22 | AG007 18, AG011 2, AG005 1 |
-| [metaplex-foundation/mpl-bubblegum](https://github.com/metaplex-foundation/mpl-bubblegum) | `5f9a947` | 113 | 39,257 | 345 | 28 | 21 | 49 | AG001 28, AG005 15, AG007 4 |
-| [mrgnlabs/marginfi-v2](https://github.com/mrgnlabs/marginfi-v2) | `a0b0805` | 356 | 149,299 | 1,056 | 19 | 286 | 301 | AG003 154, AG005 93, AG002 27 |
-| [orca-so/whirlpools](https://github.com/orca-so/whirlpools) | `044d082` | 383 | 111,072 | 822 | 15 | 45 | 60 | AG007 22, AG003 16, AG001 15 |
-| [raydium-io/raydium-cp-swap](https://github.com/raydium-io/raydium-cp-swap) | `4de1349` | 48 | 8,062 | 75 | 17 | 16 | 33 | AG001 17, AG007 9, AG005 5 |
-| [Squads-Protocol/v4](https://github.com/Squads-Protocol/v4) | `8c41b25` | 68 | 11,725 | 96 | 1 | 5 | 6 | AG003 2, AG001 1, AG007 1 |
-| **Total** | | 2,869 | 786,470 | 5,828 | 406 | 2,279 | 2,350 | |
+| Repository | Commit | .rs files | Lines | ms | Critical | High | Non-test | Total in 0.2.0 | Top rules |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| [coral-xyz/anchor](https://github.com/coral-xyz/anchor) | `bcc23b3` | 363 | 99,780 | 392 | 56 | 123 | 19 | 1,173 | AG002 57, AG001 50, AG006 25 |
+| [drift-labs/protocol-v2](https://github.com/drift-labs/protocol-v2) | `13e8e9b` | 187 | 152,968 | 647 | 37 | 187 | 224 | 401 | AG003 104, AG001 37, AG007 31 |
+| [helium/helium-program-library](https://github.com/helium/helium-program-library) | `abf491d` | 347 | 46,740 | 278 | 18 | 119 | 137 | 416 | AG003 71, AG006 27, AG001 12 |
+| [igneous-labs/S](https://github.com/igneous-labs/S) | `66de438` | 468 | 44,366 | 188 | 0 | 1 | 1 | 85 | AG003 1 |
+| [jito-foundation/jito-programs](https://github.com/jito-foundation/jito-programs) | `71221ce` | 25 | 7,917 | 41 | 2 | 2 | 4 | 14 | AG001 2, AG006 2 |
+| [jito-foundation/restaking](https://github.com/jito-foundation/restaking) | `3ca6718` | 282 | 66,896 | 274 | 0 | 3 | 3 | 22 | AG003 2, AG009 1 |
+| [Kamino-Finance/klend](https://github.com/Kamino-Finance/klend) | `412225a` | 177 | 40,492 | 158 | 9 | 37 | 46 | 99 | AG005 14, AG001 9, AG002 6 |
+| [marinade-finance/liquid-staking-program](https://github.com/marinade-finance/liquid-staking-program) | `ee498aa` | 52 | 7,896 | 35 | 0 | 16 | 16 | 22 | AG007 7, AG006 4, AG011 2 |
+| [metaplex-foundation/mpl-bubblegum](https://github.com/metaplex-foundation/mpl-bubblegum) | `5f9a947` | 113 | 39,257 | 174 | 18 | 19 | 37 | 49 | AG001 18, AG005 14, AG007 4 |
+| [mrgnlabs/marginfi-v2](https://github.com/mrgnlabs/marginfi-v2) | `a0b0805` | 356 | 149,299 | 705 | 5 | 75 | 72 | 305 | AG005 37, AG003 34, AG008 3 |
+| [orca-so/whirlpools](https://github.com/orca-so/whirlpools) | `044d082` | 383 | 111,072 | 413 | 5 | 14 | 19 | 60 | AG003 8, AG005 6, AG001 5 |
+| [raydium-io/raydium-cp-swap](https://github.com/raydium-io/raydium-cp-swap) | `4de1349` | 48 | 8,062 | 35 | 6 | 5 | 11 | 33 | AG001 6, AG005 5 |
+| [Squads-Protocol/v4](https://github.com/Squads-Protocol/v4) | `8c41b25` | 68 | 11,725 | 85 | 0 | 14 | 14 | 6 | AG005 6, AG006 3, AG003 2 |
+| **Total** | | 2,869 | 786,470 | 3,425 | 156 | 615 | 603 | 2,685 | |
 
 Medium and low are always 0 because no rule has those severities.
 
-Findings by rule: AG002 835, AG003 673, AG001 394, AG005 260, AG004 212, AG007 179, AG006 43, AG012 36, AG011 26, AG008 12, AG009 9, AG010 6.
+| Rule | 0.2.0 | 0.3.0 |
+| :--- | ---: | ---: |
+| AG001 | 394 | 141 |
+| AG002 | 835 | 63 |
+| AG003 | 673 | 243 |
+| AG004 | 212 | 6 |
+| AG005 | 260 | 106 |
+| AG006 | 43 | 61 |
+| AG007 | 179 | 57 |
+| AG008 | 12 | 15 |
+| AG009 | 9 | 10 |
+| AG010 | 6 | 6 |
+| AG011 | 26 | 27 |
+| AG012 | 36 | 36 |
+
+AG006, AG008 and AG009 went up because impl methods are now scanned.
+
+### What changed in 0.3.0
+
+- All files of a crate are indexed together. A check in another file, an `#[access_control]` method or an `impl` method of the accounts struct now counts, and so does a relation declared on the neighbouring account (`address = pool.authority`).
+- CPI account structs and crates whose instructions are all empty `Ok(())` stubs are skipped. This removes most of the AG002 count in the anchor repository.
+- AG001 skips an authority that is handed to a CPI, unless the program being called is itself unverified.
+- AG003 knows the types of parameters and annotated locals, skips casts that cannot lose data and constant arithmetic, and reads `overflow-checks` from the workspace manifest. Division and narrowing casts are still reported.
+- AG004 needs a real `CpiContext` or a known CPI call, and ignores instruction arguments.
+- AG005 follows `remaining_accounts` into helper functions.
+
+## Labelled programs
+
+`bench/run_labelled.py` scans sealevel-attacks at commit `24555d0`.
+
+| | 0.2.0 | 0.3.0 |
+| :--- | ---: | ---: |
+| Insecure variants flagged by the matching rule | 6 of 13 | 9 of 13 |
+| Insecure variants with any finding | 9 of 13 | 11 of 13 |
+| Fixed variants with a finding | 6 of 22 | 5 of 22 |
+
+New in 0.3.0: owner checks, type cosplay and arbitrary CPI. Still missed: duplicate accounts without `mut`, and PDA sharing. Account data matching and reinitialization are flagged only because the account is raw, so they do not count as matched. The set is small and public, and the rules were changed with it in view, so this is a regression check and not an estimate of recall on unseen programs.
 
 ## What the findings were worth
 
-Every finding in raydium-cp-swap, Squads v4, jito-programs and marinade was read (75). For klend, drift, whirlpools, marginfi and restaking, eight non-test findings each were drawn at random with a fixed seed (40). Each one got one of three verdicts:
+This reading was done on the 0.2.0 output. Every finding in raydium-cp-swap, Squads v4, jito-programs and marinade was read (75). For klend, drift, whirlpools, marginfi and restaking, eight non-test findings each were drawn at random with a fixed seed (40). Each one got one of three verdicts:
 
-- **Guarded elsewhere** (65): the check exists, in a place the scanner does not look.
-- **No guard needed** (42): the pattern is there but harmless, for example a widening cast or an instruction open to any signer.
-- **Worth review** (8): a reviewer would want to look, though nothing here was shown to be exploitable.
+- **Guarded elsewhere** (65): the check exists, in a place 0.2.0 did not look. 0.3.0 still reports 19.
+- **No guard needed** (42): the pattern is there but harmless. 0.3.0 still reports 13.
+- **Worth review** (8): a reviewer would want to look, though nothing here was shown to be exploitable. 0.3.0 still reports 6.
 
-| Rule | Read | Guarded elsewhere | No guard needed | Worth review |
-| :--- | ---: | ---: | ---: | ---: |
-| AG001 | 29 | 20 | 9 | 0 |
-| AG002 | 1 | 0 | 0 | 1 |
-| AG003 | 21 | 0 | 20 | 1 |
-| AG004 | 1 | 0 | 1 | 0 |
-| AG005 | 9 | 6 | 1 | 2 |
-| AG006 | 2 | 0 | 0 | 2 |
-| AG007 | 45 | 35 | 10 | 0 |
-| AG009 | 2 | 2 | 0 | 0 |
-| AG011 | 3 | 0 | 1 | 2 |
-| AG012 | 2 | 2 | 0 | 0 |
+| Rule | Read | Guarded elsewhere | No guard needed | Worth review | Still in 0.3.0 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| AG001 | 29 | 20 | 9 | 0 | 9 |
+| AG002 | 1 | 0 | 0 | 1 | 0 |
+| AG003 | 21 | 0 | 20 | 1 | 6 |
+| AG004 | 1 | 0 | 1 | 0 | 0 |
+| AG005 | 9 | 6 | 1 | 2 | 6 |
+| AG006 | 2 | 0 | 0 | 2 | 2 |
+| AG007 | 45 | 35 | 10 | 0 | 8 |
+| AG009 | 2 | 2 | 0 | 0 | 2 |
+| AG011 | 3 | 0 | 1 | 2 | 3 |
+| AG012 | 2 | 2 | 0 | 0 | 2 |
 
-That is 107 of 115 (93%) that needed no action. The four fully read repositories are small, and eight findings per repository is a small sample, so treat the percentage as indicative and not as a precision figure for the corpus. AG008 and AG010 did not come up in the sample at all.
+The 0.3.0 changes were designed from these verdicts, so the drop from 107 to 32 no-action findings overstates what to expect on other code. The 0.3.0 output has not had a fresh reading.
 
 The reading was done by an LLM agent working from the source at the pinned commits. No second reviewer has checked it. Every verdict, with file, line and reason, is in [`bench/triage.csv`](bench/triage.csv).
 
@@ -68,37 +104,29 @@ The reading was done by an LLM agent working from the source at the pinned commi
 - marinade: `realloc::zero = false`, bounded by the stake and validator counts (2).
 - marginfi: a plain subtraction that `overflow-checks` turns into an abort, and a missing `/// CHECK:` comment in a mock crate (2).
 
-### Where the false positives come from
-
-- **AG007** reads each field's own constraints. It misses a relation declared on the neighbouring account (`address = pool.authority`), and checks in `validate()` or `auth()` methods.
-- **AG001** goes by field name and type. It ignores `address =` and `constraint =`, and flags parameters of CPI helper functions whose signature the called program checks.
-- **AG003** has no type information. It flags every integer cast, including `u8` to `usize`, and arithmetic on constants. It does not read `overflow-checks` from Cargo.toml: 11 of the 13 repositories set it in at least one manifest, and none was found in drift protocol-v2 or whirlpools.
-- **AG004** recognises CPIs by function name, so a local function called `validate_settlement_amount` counted as one. On native programs such as igneous-labs/S it fires on code that has no Anchor accounts.
+The two marginfi findings are the ones 0.3.0 no longer reports: `overflow-checks` is now read, and the mock crate's struct is a CPI account list.
 
 ### What it misses
 
-This benchmark measures noise and speed. It does not measure recall: there is no labelled set of known-vulnerable programs here. Known gaps:
-
-- Analysis stays inside one file and one function.
-- Handlers written as methods on an `impl` block are not visited. Squads v4 is written that way, which is part of why it has only 6 findings.
+- Types are resolved only for parameters and annotated locals. Helpers are followed by name within one crate, not across crates.
 - Code produced by macros is not expanded.
-- One `.rs` file that is not valid UTF-8 aborts the scan.
+- PDA sharing, and duplicate accounts that are not marked `mut`.
 
 ## Notes per repository
 
-- **coral-xyz/anchor**: The framework itself. CPI wrapper structs in spl/ and generated SDKs under ts/packages are raw AccountInfo by design. Not triaged.
-- **drift-labs/protocol-v2**: 8 sampled, none needed action. AG004 mistook a local validation function for a CPI.
-- **helium/helium-program-library**: Not triaged. AG003 and AG004 make up most of it.
-- **igneous-labs/S**: Native Solana programs, not Anchor. 84 of 85 hits are AG004, which assumes Anchor accounts. Not triaged.
-- **jito-foundation/jito-programs**: All 14 read. Authorization sits in auth() methods the scanner does not follow. Two init_if_needed uses are worth a look.
-- **jito-foundation/restaking**: 8 sampled, none needed action. Mostly size_of casts. Not an Anchor program, so the account rules barely apply.
-- **Kamino-Finance/klend**: 8 sampled, none needed action. Token transfer helpers dominate AG001.
-- **marinade-finance/liquid-staking-program**: All 22 read. Relations are declared on the authority field, not on the state field. Two realloc::zero = false uses are reported correctly.
+- **coral-xyz/anchor**: The framework itself. CPI account structs in spl/ and generated IDL stubs under ts/packages are skipped since 0.3.0. Not triaged.
+- **drift-labs/protocol-v2**: 8 sampled, none needed action. overflow-checks is not set, so raw arithmetic still counts.
+- **helium/helium-program-library**: Not triaged. AG003 makes up most of it.
+- **igneous-labs/S**: Native Solana programs, not Anchor. Not triaged.
+- **jito-foundation/jito-programs**: All 14 findings from 0.2.0 read. The auth() methods are followed since 0.3.0. Two init_if_needed uses are worth a look.
+- **jito-foundation/restaking**: 8 sampled, none needed action. Not an Anchor program, so the account rules barely apply.
+- **Kamino-Finance/klend**: 8 sampled, none needed action. Token transfer helpers no longer count as missing signers.
+- **marinade-finance/liquid-staking-program**: All 22 findings from 0.2.0 read. Two realloc::zero = false uses are reported correctly.
 - **metaplex-foundation/mpl-bubblegum**: Not triaged.
-- **mrgnlabs/marginfi-v2**: 8 sampled. One unchecked subtraction covered by overflow-checks, one missing CHECK comment in a mock crate.
-- **orca-so/whirlpools**: 8 sampled, none needed action. Relations are enforced from the neighbouring account field.
-- **raydium-io/raydium-cp-swap**: All 33 read. Mostly CPI helper parameters named authority or payer. Two admin-only remaining_accounts reads are worth a look.
-- **Squads-Protocol/v4**: All 6 read, no action needed. Handlers are methods on impl blocks, which the handler rules do not visit, so the low count also reflects missed coverage.
+- **mrgnlabs/marginfi-v2**: 8 sampled, two worth a look: a plain subtraction and a missing CHECK comment in a mock crate.
+- **orca-so/whirlpools**: 8 sampled, none needed action. overflow-checks is not set in the manifest.
+- **raydium-io/raydium-cp-swap**: All 33 findings from 0.2.0 read. Two admin-only remaining_accounts reads are worth a look.
+- **Squads-Protocol/v4**: All 6 findings from 0.2.0 read, no action needed. 0.3.0 also scans impl-method handlers; those new findings are unread.
 
 ## Reproduce
 
@@ -111,6 +139,7 @@ git fetch -q --depth 1 https://github.com/Squads-Protocol/v4 <full commit SHA>
 git checkout -q FETCH_HEAD && cd ../..
 
 python3 bench/run_corpus.py target/release/anchorguard repos out.json 5
+python3 bench/run_labelled.py target/release/anchorguard sealevel-attacks
 ```
 
 ```text

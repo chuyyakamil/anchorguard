@@ -164,7 +164,18 @@ async fn api_list_samples() -> Json<Value> {
 }
 
 async fn api_scan_get(Query(query): Query<ScanGetQuery>) -> Response {
-    execute_scan_request(query.source, query.sample, query.file_name, query.format)
+    // Query strings end up in proxy and access logs, so source is only read from a POST body.
+    if query.source.is_some() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "ok": false,
+                "error": "Send `source` in a POST /api/scan body. GET only accepts `sample`."
+            })),
+        )
+            .into_response();
+    }
+    execute_scan_request(None, query.sample, query.file_name, query.format)
 }
 
 async fn api_scan_post(Json(body): Json<ScanPostBody>) -> Response {

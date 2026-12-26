@@ -1,9 +1,11 @@
 use crate::ast_utils::{
-    block_checks_account_property, block_compares_keys, block_mentions_any_ident,
+    block_checks_account_key, block_checks_account_property, block_compares_keys,
+    block_decodes_untagged, block_forwards_to_cpi, block_mentions_any_ident,
     collect_idents_from_tokens, expr_mentions_ident, is_privileged_authority_name,
     is_program_field_name, is_token_or_mint_type, span_range, AccountWrapperKind,
 };
 use crate::detectors::AnalysisContext;
+use crate::index::{block_validates_accounts, callee_name};
 use quote::ToTokens;
 use std::collections::HashSet;
 use syn::spanned::Spanned;
@@ -12,11 +14,20 @@ use syn::{Block, Expr, ExprAssign, ExprCall, ExprField, ExprForLoop, ExprMethodC
 
 /// AG001: Missing Signer constraint / raw AccountInfo authority without signer check.
 pub fn detect_missing_signer(ctx: &mut AnalysisContext<'_>) {
-    let structs = ctx.accounts_structs.clone();
+    let structs = ctx.program_structs();
     for acc_struct in &structs {
-        let handlers = ctx.handlers_for_struct(&acc_struct.name);
+        // An unverified target program can skip the signature check
+        let trusts_cpi_target = !acc_struct.fields.iter().any(|f| {
+            is_program_field_name(&f.name)
+                && f.wrapper.is_raw_unchecked()
+                && f.constraints.address.is_none()
+                && !ctx
+                    .index
+                    .struct_checked(&acc_struct.name, |b| block_checks_account_key(b, &f.name))
+        });
         for field in &acc_struct.fields {
-            if !is_privileged_authority_name(&field.name) {
+            // An incoming authority is only recorded, it approves nothing
+            if !is_privileged_authority_name(&field.name) || field.name.starts_with("new_") {
                 continue;
             }
             if matches!(field.wrapper, AccountWrapperKind::Signer) {
@@ -34,10 +45,10 @@ pub fn detect_missing_signer(ctx: &mut AnalysisContext<'_>) {
                 continue;
             }
 
-            let checked_in_handler = !handlers.is_empty()
-                && handlers
-                    .iter()
-                    .all(|h| block_checks_account_property(h.block, &field.name, "is_signer"));
+            let checked_in_handler = ctx.index.struct_checked(&acc_struct.name, |b| {
+                block_checks_account_property(b, &field.name, "is_signer")
+                    || (trusts_cpi_target && block_forwards_to_cpi(b, &field.name))
+            });
             if checked_in_handler {
                 continue;
             }
@@ -68,7 +79,11 @@ pub fn detect_missing_signer(ctx: &mut AnalysisContext<'_>) {
                 if let syn::Pat::Ident(pi) = &*pt.pat {
                     let name = pi.ident.to_string();
                     let ty_str = pt.ty.to_token_stream().to_string();
-                    if is_privileged_authority_name(&name) && ty_str.contains("AccountInfo") {
+                    // A helper's caller owns the check, and callers are scanned themselves
+                    if is_privileged_authority_name(&name)
+                        && ty_str.contains("AccountInfo")
+                        && !ctx.index.is_called(&handler.name)
+                    {
                         raw_auths.push((name, pi.ident.span()));
                     }
                 }
@@ -96,7 +111,9 @@ pub fn detect_missing_signer(ctx: &mut AnalysisContext<'_>) {
         raw_auths.extend(finder.0);
 
         for (name, span) in raw_auths {
-            if !block_checks_account_property(handler.block, &name, "is_signer") {
+            if !block_checks_account_property(handler.block, &name, "is_signer")
+                && !block_forwards_to_cpi(handler.block, &name)
+            {
                 ctx.push_finding(
                     "AG001",
                     span,
@@ -115,7 +132,7 @@ pub fn detect_missing_signer(ctx: &mut AnalysisContext<'_>) {
 
 /// AG002: Missing owner / Account<'info, T> type check on UncheckedAccount / AccountInfo without /// CHECK: or explicit owner check.
 pub fn detect_unchecked_account_owner(ctx: &mut AnalysisContext<'_>) {
-    let structs = ctx.accounts_structs.clone();
+    let structs = ctx.program_structs();
     // Skip fields already reported on the exact same line by AG001 or AG008
     let already_flagged_lines: HashSet<usize> = ctx
         .findings
@@ -125,7 +142,6 @@ pub fn detect_unchecked_account_owner(ctx: &mut AnalysisContext<'_>) {
         .collect();
 
     for acc_struct in &structs {
-        let handlers = ctx.handlers_for_struct(&acc_struct.name);
         for field in &acc_struct.fields {
             if !field.wrapper.is_raw_unchecked() {
                 continue;
@@ -134,6 +150,26 @@ pub fn detect_unchecked_account_owner(ctx: &mut AnalysisContext<'_>) {
             if already_flagged_lines.contains(&line) {
                 continue;
             }
+            let name = field.name.as_str();
+            // Runs before the CHECK exemption: that comment does not say which type was decoded
+            if field.constraints.address.is_none()
+                && !field.constraints.has_seeds
+                && ctx
+                    .index
+                    .struct_checked(&acc_struct.name, |b| block_decodes_untagged(b, name))
+            {
+                ctx.push_finding(
+                    "AG002",
+                    field.span,
+                    format!(
+                        "Raw `{:?}` field `{}` in `{}` is decoded with `try_from_slice` and no discriminator check, so another account type with the same layout is accepted (type cosplay).",
+                        field.wrapper, field.name, acc_struct.name
+                    ),
+                    format!("pub {}: Account<'info, State>,", field.name),
+                );
+                continue;
+            }
+
             if is_program_field_name(&field.name) && field.has_check_comment {
                 continue;
             }
@@ -147,11 +183,17 @@ pub fn detect_unchecked_account_owner(ctx: &mut AnalysisContext<'_>) {
                 continue;
             }
 
-            let owner_checked_in_handler = !handlers.is_empty()
-                && handlers
-                    .iter()
-                    .all(|h| block_checks_account_property(h.block, &field.name, "owner"));
-            if owner_checked_in_handler {
+            let bound_by_neighbour = acc_struct
+                .fields
+                .iter()
+                .any(|f| f.constraints.constraint_idents.contains(name));
+            if bound_by_neighbour
+                || ctx.index.struct_checked(&acc_struct.name, |b| {
+                    block_checks_account_property(b, name, "owner")
+                        || block_checks_account_property(b, name, "is_signer")
+                        || block_checks_account_key(b, name)
+                })
+            {
                 continue;
             }
 
@@ -162,10 +204,18 @@ pub fn detect_unchecked_account_owner(ctx: &mut AnalysisContext<'_>) {
                     "Raw `{:?}` field `{}` in `{}` has no `/// CHECK:` safety annotation, no `#[account(owner = ...)]` or `address = ...` constraint, and no runtime `.owner` verification.",
                     field.wrapper, field.name, acc_struct.name
                 ),
-                format!(
-                    "/// CHECK: Account owner is verified against the expected program ID.\n#[account(owner = EXPECTED_PROGRAM_ID)]\npub {}: UncheckedAccount<'info>,",
-                    field.name
-                ),
+                // A program account is owned by its loader, so an owner check says nothing about it.
+                if field.name.ends_with("program") {
+                    format!(
+                        "/// CHECK: Address is pinned to the expected program ID.\n#[account(address = EXPECTED_PROGRAM_ID)]\npub {}: UncheckedAccount<'info>,",
+                        field.name
+                    )
+                } else {
+                    format!(
+                        "/// CHECK: Account owner is verified against the expected program ID.\n#[account(owner = EXPECTED_PROGRAM_ID)]\npub {}: UncheckedAccount<'info>,",
+                        field.name
+                    )
+                },
             );
         }
     }
@@ -182,17 +232,7 @@ pub fn detect_unvalidated_remaining_accounts(ctx: &mut AnalysisContext<'_>) {
 
         impl RemAccVisitor {
             fn scope_validates_accounts(block: &Block) -> bool {
-                block_mentions_any_ident(
-                    block,
-                    &[
-                        "owner",
-                        "try_deserialize",
-                        "find_program_address",
-                        "Account",
-                        "InterfaceAccount",
-                        "AccountLoader",
-                    ],
-                )
+                block_validates_accounts(block)
             }
         }
 
@@ -211,6 +251,18 @@ pub fn detect_unvalidated_remaining_accounts(ctx: &mut AnalysisContext<'_>) {
                 visit::visit_expr_for_loop(self, node);
             }
 
+            fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
+                // Counting accounts reads none of them
+                let is_count = matches!(node.method.to_string().as_str(), "len" | "is_empty");
+                if is_count
+                    && matches!(&*node.receiver, Expr::Field(f)
+                        if matches!(&f.member, syn::Member::Named(id) if id == "remaining_accounts"))
+                {
+                    return;
+                }
+                visit::visit_expr_method_call(self, node);
+            }
+
             fn visit_expr_field(&mut self, node: &'ast ExprField) {
                 if !self.in_validated_scope {
                     if let syn::Member::Named(ident) = &node.member {
@@ -223,7 +275,8 @@ pub fn detect_unvalidated_remaining_accounts(ctx: &mut AnalysisContext<'_>) {
             }
         }
 
-        let handler_validates = RemAccVisitor::scope_validates_accounts(handler.block);
+        let handler_validates = RemAccVisitor::scope_validates_accounts(handler.block)
+            || remaining_accounts_delegated(handler.block, ctx.index);
         let mut visitor = RemAccVisitor {
             unvalidated_spans: Vec::new(),
             in_validated_scope: false,
@@ -262,10 +315,98 @@ pub fn detect_unvalidated_remaining_accounts(ctx: &mut AnalysisContext<'_>) {
                     "`ctx.remaining_accounts` in `{}` is accessed without validating account ownership (`.owner`), PDA derivation (`find_program_address`), or Anchor discriminator deserialization.",
                     handler.name
                 ),
-                "require_keys_eq!(*acc.owner, crate::ID, ErrorCode::InvalidOwner);\nlet (expected, _) = Pubkey::find_program_address(&[b\"seed\", acc.key.as_ref()], ctx.program_id);\nrequire_keys_eq!(acc.key(), expected, ErrorCode::InvalidPda);",
+                "// T is the expected state type. This checks the owner and the discriminator.\nlet state: Account<T> = Account::try_from(acc)?;\nlet (expected, _) = Pubkey::find_program_address(&[b\"seed\", state.authority.as_ref()], ctx.program_id);\nrequire_keys_eq!(acc.key(), expected, ErrorCode::InvalidPda);",
             );
         }
     }
+}
+
+/// Every call that receives `remaining_accounts` (or a local bound to it) either checks the
+/// accounts, here or in another file of the crate, or passes them on to a CPI.
+fn remaining_accounts_delegated(block: &Block, index: &crate::index::CrateIndex<'_>) -> bool {
+    struct Delegation<'i> {
+        index: &'i crate::index::CrateIndex<'i>,
+        aliases: HashSet<String>,
+        passed: usize,
+        unverified: bool,
+    }
+
+    impl Delegation<'_> {
+        fn passes(&self, args: &syn::punctuated::Punctuated<Expr, syn::Token![,]>) -> bool {
+            args.iter().any(|a| {
+                expr_mentions_ident(a, "remaining_accounts")
+                    || self.aliases.iter().any(|n| expr_mentions_ident(a, n))
+            })
+        }
+
+        fn record(&mut self, callee: &str) {
+            // Wrappers around the argument, as in `Some(...)` or `iter.next().ok_or(...)`
+            if matches!(callee, "Some" | "Ok" | "msg") {
+                return;
+            }
+            self.passed += 1;
+            let to_cpi = matches!(
+                callee,
+                "invoke" | "invoke_signed" | "with_remaining_accounts"
+            );
+            if !to_cpi && !self.index.callee_validates_accounts(callee) {
+                self.unverified = true;
+            }
+        }
+    }
+
+    impl<'ast> Visit<'ast> for Delegation<'_> {
+        fn visit_local(&mut self, local: &'ast syn::Local) {
+            if let Some(init) = &local.init {
+                let mut head = &*init.expr;
+                loop {
+                    head = match head {
+                        Expr::MethodCall(m) => &m.receiver,
+                        Expr::Reference(r) => &r.expr,
+                        _ => break,
+                    };
+                }
+                if matches!(head, Expr::Field(_)) && expr_mentions_ident(head, "remaining_accounts")
+                {
+                    crate::ast_utils::collect_pat_idents(&local.pat, &mut self.aliases);
+                }
+            }
+            visit::visit_local(self, local);
+        }
+
+        fn visit_expr_call(&mut self, node: &'ast ExprCall) {
+            if self.passes(&node.args) {
+                self.record(&callee_name(&node.func).unwrap_or_default());
+            }
+            visit::visit_expr_call(self, node);
+        }
+
+        fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
+            if self.passes(&node.args) {
+                self.record(&node.method.to_string());
+            }
+            visit::visit_expr_method_call(self, node);
+        }
+
+        fn visit_expr_index(&mut self, node: &'ast syn::ExprIndex) {
+            // `remaining_accounts[0]` used in place
+            if !matches!(&*node.index, Expr::Range(_))
+                && expr_mentions_ident(&node.expr, "remaining_accounts")
+            {
+                self.unverified = true;
+            }
+            visit::visit_expr_index(self, node);
+        }
+    }
+
+    let mut d = Delegation {
+        index,
+        aliases: HashSet::new(),
+        passed: 0,
+        unverified: false,
+    };
+    d.visit_block(block);
+    d.passed > 0 && !d.unverified
 }
 
 /// AG006: PDA bump / canonical seed pitfall or unguarded init_if_needed.
@@ -385,10 +526,8 @@ pub fn detect_pda_and_init_if_needed(ctx: &mut AnalysisContext<'_>) {
 
 /// AG007: Missing has_one / constraint relationship between mutable state account and authority/mint.
 pub fn detect_missing_has_one(ctx: &mut AnalysisContext<'_>) {
-    let structs = ctx.accounts_structs.clone();
+    let structs = ctx.program_structs();
     for acc_struct in &structs {
-        let handlers = ctx.handlers_for_struct(&acc_struct.name);
-
         let authority_candidates: Vec<String> = acc_struct
             .fields
             .iter()
@@ -410,6 +549,15 @@ pub fn detect_missing_has_one(ctx: &mut AnalysisContext<'_>) {
             continue;
         }
 
+        // A signer pinned to a fixed key or checked on its own field is authorised already
+        let signer_pinned = acc_struct.fields.iter().any(|f| {
+            authority_candidates.contains(&f.name)
+                && (f.constraints.address.is_some() || !f.constraints.constraints.is_empty())
+        });
+        if signer_pinned {
+            continue;
+        }
+
         for field in &acc_struct.fields {
             if !field.wrapper.is_typed_state()
                 || !field.constraints.is_mut
@@ -428,17 +576,24 @@ pub fn detect_missing_has_one(ctx: &mut AnalysisContext<'_>) {
                 continue;
             }
 
+            // The relation can sit on the other side: `address = pool.authority`
+            let bound_by_neighbour = acc_struct.fields.iter().any(|f| {
+                f.name != field.name && f.constraints.constraint_idents.contains(&field.name)
+            });
+            if bound_by_neighbour {
+                continue;
+            }
+
             let all_candidates: Vec<&String> = authority_candidates
                 .iter()
                 .chain(mint_candidates.iter())
                 .collect();
 
-            let checked_in_handler = !handlers.is_empty()
-                && handlers.iter().all(|h| {
-                    all_candidates
-                        .iter()
-                        .any(|cand| block_compares_keys(h.block, &field.name, cand))
-                });
+            let checked_in_handler = ctx.index.struct_checked(&acc_struct.name, |b| {
+                all_candidates
+                    .iter()
+                    .any(|cand| block_compares_keys(b, &field.name, cand))
+            });
             if checked_in_handler {
                 continue;
             }
@@ -781,10 +936,8 @@ fn block_bounds_param(block: &Block, param: &str) -> bool {
 
 /// AG012: Duplicate mutable Anchor state accounts without key inequality constraint (aliasing / exit overwrite).
 pub fn detect_duplicate_mutable_accounts(ctx: &mut AnalysisContext<'_>) {
-    let structs = ctx.accounts_structs.clone();
+    let structs = ctx.program_structs();
     for acc_struct in &structs {
-        let handlers = ctx.handlers_for_struct(&acc_struct.name);
-
         let mut_state_fields: Vec<_> = acc_struct
             .fields
             .iter()
@@ -844,10 +997,9 @@ pub fn detect_duplicate_mutable_accounts(ctx: &mut AnalysisContext<'_>) {
                 }
 
                 // Check explicit runtime key comparison in all handlers for this Accounts struct
-                let checked_in_handler = !handlers.is_empty()
-                    && handlers
-                        .iter()
-                        .all(|h| block_compares_keys(h.block, &a.name, &b.name));
+                let checked_in_handler = ctx.index.struct_checked(&acc_struct.name, |blk| {
+                    block_compares_keys(blk, &a.name, &b.name)
+                });
                 if checked_in_handler {
                     continue;
                 }

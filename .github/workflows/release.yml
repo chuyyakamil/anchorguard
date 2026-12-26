@@ -9,7 +9,7 @@ on:
       tag:
         description: "Optional tag label for dry-run workflow dispatch"
         required: false
-        default: "v0.2.0-dev"
+        default: "v0.3.0-dev"
 
 permissions:
   contents: write

@@ -137,6 +137,9 @@ pub struct ScanReport {
     pub summary: ScanSummary,
     pub findings: Vec<Finding>,
     pub parse_errors: Vec<ParseError>,
+    /// Findings dropped by `// anchorguard:allow(AG000)` comments
+    #[serde(default)]
+    pub suppressed: usize,
 }
 
 impl ScanReport {

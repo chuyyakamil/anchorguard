@@ -136,7 +136,7 @@ fn main() -> ExitCode {
                 }
                 RulesFormat::Text => {
                     println!(
-                        "AnchorGuard v{TOOL_VERSION} — Rule Catalog ({} rules)\n",
+                        "AnchorGuard v{TOOL_VERSION} - Rule Catalog ({} rules)\n",
                         rules.len()
                     );
                     for r in rules {

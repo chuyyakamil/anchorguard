@@ -83,10 +83,11 @@ class BridgeActions {
       execute: async (args) => {
         const useCustom = typeof args.source === "string"
           && (args.source.includes("fn ") || args.source.includes("struct ") || args.source.includes("use "));
-        const qs = useCustom
-          ? `source=${encodeURIComponent(args.source)}`
-          : `sample=${encodeURIComponent(args.sampleId)}`;
-        const res = await fetch(`${API_BASE}/api/scan?${qs}`);
+        const res = await fetch(`${API_BASE}/api/scan`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(useCustom ? { source: args.source } : { sample: args.sampleId }),
+        });
         if (!res.ok) return { ok: false, reason: `Scan failed (HTTP ${res.status})` };
         const report = await res.json();
         return { ok: true, report };

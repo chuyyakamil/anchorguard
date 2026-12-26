@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "anchorguard-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anchorguard-core",
  "axum",
@@ -18,7 +18,7 @@ dependencies = [
 
 [[package]]
 name = "anchorguard-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "proc-macro2",
  "quote",
